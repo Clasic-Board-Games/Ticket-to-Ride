@@ -1,0 +1,12 @@
+{
+  "name": "Iron Horizon",
+  "short_name": "Iron Horizon",
+  "description": "A route-building train game for family nights.",
+  "start_url": "./#lobby",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#14161b",
+  "theme_color": "#14161b",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }],
+  "scope": "./"
+}
