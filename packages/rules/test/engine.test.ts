@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MAPS, MODES, PRESETS, actor, apply, botAction, createGame, ladderFor, longestLine, paymentFor, routeBlocked, rulesSummary, sanitizeRules, sanitizeTable,
+  MAPS, MODES, cardColors, kindOf, PRESETS, actor, apply, botAction, createGame, ladderFor, longestLine, paymentFor, routeBlocked, rulesSummary, sanitizeRules, sanitizeTable,
   ticketStatus, viewFor, type BotLevel, type GameState, type ModeId, type Rules,
 } from '../src/index.js';
 
@@ -200,13 +200,13 @@ describe('Iron & Anchor', () => {
     const pay = paymentFor(s.rules, { hand: { ...s.players[0].hand, engine: 0 }, ships: { [e.color]: 1, [`${e.color}2`]: 3 } }, e)!;
     expect(pay.ships[`${e.color}2` as 'mail2']).toBe(Math.floor(e.len / 2) + (e.len % 2 && false ? 1 : 0));
   });
-  it('twin-track routes take two cards per space', () => {
+  it('twin-track routes cost one card per space, like any other route', () => {
     const s = toFirstTurn(game('anchor'));
     const e = MAPS.world.routes.find(x => x.kind === 'pair' && x.color !== 'any')!;
-    const hand: any = { coal: 0, timber: 0, grain: 0, steel: 0, citrus: 0, cattle: 0, mail: 0, produce: 0, engine: 0, [e.color]: e.len * 2 - 1 };
+    const hand: any = { coal: 0, timber: 0, grain: 0, steel: 0, citrus: 0, cattle: 0, mail: 0, produce: 0, engine: 0, [e.color]: e.len - 1 };
     expect(paymentFor(s.rules, { hand, ships: {} }, e)).toBeNull();
-    hand.engine = 1;
-    expect(paymentFor(s.rules, { hand, ships: {} }, e)).not.toBeNull();
+    hand[e.color] = e.len;
+    expect(paymentFor(s.rules, { hand, ships: {} }, e)!.cards).toEqual({ [e.color]: e.len });
   });
 });
 
@@ -245,5 +245,27 @@ describe('scoring and privacy', () => {
     expect(v.you!.hand).toEqual(s.players[0].hand);
     expect(JSON.stringify(v.players[1])).not.toContain('"hand"');
     expect(viewFor(s, null).you).toBeNull();
+  });
+});
+
+describe('card colours and Rainbows', () => {
+  it('a coloured route can be paid with Rainbows only', () => {
+    const s = toFirstTurn(game('classic'));
+    const e = MAPS.usa.routes.find(x => x.color !== 'any' && x.len === 2)!;
+    const hand: any = { coal: 0, timber: 0, grain: 0, steel: 0, citrus: 0, cattle: 0, mail: 0, produce: 0, engine: 2 };
+    expect(paymentFor(s.rules, { hand, ships: {} }, e)!.cards).toEqual({ engine: 2 });
+    hand[e.color] = 1;
+    expect(paymentFor(s.rules, { hand, ships: {} }, e)!.cards).toEqual({ [e.color]: 1, engine: 1 });
+    expect(paymentFor(s.rules, { hand, ships: {} }, e, 'engine')!.cards).toEqual({ engine: 2 });
+  });
+
+  it('the deck only holds colours that the map has track for', () => {
+    for (const mode of Object.keys(MODES) as (keyof typeof MODES)[]) {
+      const s = game(mode);
+      const routes = MAPS[s.rules.map].routes;
+      const train = new Set(routes.filter(r => kindOf(s.rules, r) !== 'ship' && r.color !== 'any').map(r => r.color));
+      for (const c of s.deck) if (c !== 'engine') expect(train.has(c)).toBe(true);
+      for (const c of cardColors(s.rules)) expect(train.has(c)).toBe(true);
+    }
   });
 });
