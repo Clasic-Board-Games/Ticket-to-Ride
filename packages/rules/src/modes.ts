@@ -141,7 +141,7 @@ export function rulesSummary(r: Rules): string[] {
     out.push(`Start with ${M.deal.long ? '1 long ticket and ' : ''}${M.deal.n} tickets and keep at least ${M.deal.keep}. Drawing tickets later shows ${M.draw.n}, ${r.returnAll ? 'and you may keep any or none' : `keep at least ${M.draw.keep}`}.`);
     if (r.mode === 'anchor') {
       out.push(r.fixedSplit ? 'Everyone plays 20 trains and 40 ships.' : 'Everyone secretly splits 60 pieces between trains (10–25) and ships, then reveals.');
-      out.push('Train routes need train cards, ship routes need ship cards (a double ship covers 2 spaces). Twin-track routes take 2 matching cards per space.');
+      out.push('Train routes need train cards, ship routes need ship cards (a double ship covers 2 spaces).');
       if (r.harbors) out.push(`${r.harbors} harbors each, built in ports for 2 train and 2 ship cards of one colour. They score 20, 30 or 40 for finished tickets touching them. Unbuilt harbors lose 4 each.`);
       out.push('Tour tickets score more if you reach the cities in order. The end comes when someone has 6 or fewer pieces: everyone gets 2 more turns.');
     } else {

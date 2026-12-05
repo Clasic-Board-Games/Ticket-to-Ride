@@ -1,6 +1,6 @@
 import { cheapestPath, components } from './graph.js';
 import {
-  actor, canAct, canHarbor, cardColors, harborPayment, isKids, kindOf, mapOf, modeOf, paymentFor, routeBlocked, shipColor, stationCost, ticketStatus,
+  actor, canAct, canHarbor, cardColors, shipColors, harborPayment, isKids, kindOf, mapOf, modeOf, paymentFor, routeBlocked, shipColor, stationCost, ticketStatus,
   type Action, type GameState, type PlayerState, type Ticket,
 } from './engine.js';
 import { ROUTE_POINTS } from './modes.js';
@@ -16,7 +16,7 @@ function costFn(s: GameState, seat: number, level: BotLevel) {
     if (s.claimed[r] === seat) return 0;
     if (routeBlocked(s, seat, r)) return Infinity;
     const kind = kindOf(s.rules, e);
-    let c = e.len + (kind === 'pair' ? e.len * 0.6 : 0);
+    let c = e.len;
     if (level >= 2 && kind === 'tunnel') c += 1;
     if (level >= 2 && kind === 'ferry') c += e.locos * 0.8;
     if (kind === 'ship' && p.boats < 8) c += 2;
@@ -50,7 +50,7 @@ function wantedColors(s: GameState, seat: number, routes: number[]) {
   const want = new Map<Color, number>(), shipWant = new Map<Color, number>();
   for (const r of routes) {
     const e = map.routes[r], kind = kindOf(s.rules, e);
-    const colors: Color[] = e.color === 'any' ? [cardColors(s.rules).slice().sort((a, b) => p.hand[b] - p.hand[a])[0]] : [e.color];
+    const colors: Color[] = e.color === 'any' ? [(kind === 'ship' ? shipColors(s.rules) : cardColors(s.rules)).slice().sort((a, b) => p.hand[b] - p.hand[a])[0]] : [e.color];
     for (const c of colors) {
       const m = kind === 'ship' ? shipWant : want;
       m.set(c, (m.get(c) ?? 0) + e.len);

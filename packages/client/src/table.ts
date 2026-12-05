@@ -1,6 +1,6 @@
 import type { Room } from 'colyseus.js';
 import {
-  BOT_LEVELS, MAPS, MODES, ROUTE_POINTS, cardColors, kindOf, paymentFor, shipColor, shipValue,
+  BOT_LEVELS, MAPS, MODES, ROUTE_POINTS, cardColors, shipColors, kindOf, paymentFor, shipColor, shipValue,
   type Card, type Color, type GameView, type Route, type ShipKey,
 } from '@iron/rules';
 import { Board } from './board.js';
@@ -254,7 +254,7 @@ function renderHand(v: GameView) {
   if (!anchor || ui.tab === 'train') {
     for (const c of [...cardColors(v.rules), 'engine'] as Card[]) if (me.hand[c]) html += cardHtml(c, { n: me.hand[c], help: help(), ...deal(c) });
   } else {
-    for (const c of cardColors(v.rules)) for (const k of [c, `${c}2`] as ShipKey[]) if (me.ships[k]) html += cardHtml(c, { n: me.ships[k], ship: shipValue(k) as 1 | 2, help: help(), ...deal(`s:${k}`) });
+    for (const c of shipColors(v.rules)) for (const k of [c, `${c}2`] as ShipKey[]) if (me.ships[k]) html += cardHtml(c, { n: me.ships[k], ship: shipValue(k) as 1 | 2, help: help(), ...deal(`s:${k}`) });
     if (me.hand.engine) html += cardHtml('engine', { n: me.hand.engine, help: help(), ...deal('engine') });
   }
   put('#hand', html || '<span class="note">No cards yet</span>');
@@ -383,8 +383,8 @@ function renderSideTickets(v: GameView) {
 function payOptions(v: GameView, e: Route): (Color | 'engine')[] {
   const me = v.you;
   if (!me) return [];
-  const base: (Color | 'engine')[] = e.color === 'any' ? [...cardColors(v.rules), 'engine'] : [e.color];
-  if (e.color !== 'any') return paymentFor(v.rules, me, e) ? base : [];
+  const fam = kindOf(v.rules, e) === 'ship' ? shipColors(v.rules) : cardColors(v.rules);
+  const base: (Color | 'engine')[] = e.color === 'any' ? [...fam, 'engine'] : [e.color, 'engine'];
   return base.filter(c => paymentFor(v.rules, me, e, c));
 }
 
@@ -408,7 +408,7 @@ function claimSheet(v: GameView) {
   const opts = payOptions(v, e);
   if (ui.pay && !opts.includes(ui.pay)) ui.pay = null;
   const pick = ui.pay ?? opts[0] ?? null;
-  const pay = pick && v.you ? paymentFor(v.rules, v.you, e, pick === 'engine' && e.color !== 'any' ? undefined : pick) : null;
+  const pay = pick && v.you ? paymentFor(v.rules, v.you, e, pick) : null;
   const why = blockedReason(v, r);
   const owner = v.claimed[r];
   const cars = Array.from({ length: e.len }, (_, k) => `<span class="car ${kind}" style="background:${owner !== null ? colors()[owner] : kind === 'ferry' && k < e.locos ? '#e8a91c' : CARD[e.color].bg}"></span>`).join('');
@@ -424,7 +424,7 @@ function claimSheet(v: GameView) {
     const parts = [...Object.entries(pay.cards).map(([c, n]) => `${n} ${CARD[c as Card].label}`), ...Object.entries(pay.ships).map(([k, n]) => `${n} ${shipValue(k as ShipKey) === 2 ? 'double' : 'single'} ${CARD[shipColor(k as ShipKey)].label} ship${n! > 1 ? 's' : ''}`)];
     payText = `Pay ${parts.join(' + ')}.`;
   } else if (!owner && !why) payText = 'You don\'t have enough of the right cards yet.';
-  const choose = e.color === 'any' && opts.length > 1 && !why
+  const choose = opts.length > 1 && !why
     ? `<div class="opts">${opts.map(c => `<button data-pay="${c}" class="${c === pick ? 'on' : ''}">${cardHtml(c, { size: 's' })}${CARD[c].label}</button>`).join('')}</div>` : '';
   const can = !why && !!pay;
   const pts = K ? plural(e.len, 'train') : `${ROUTE_POINTS[e.len]} pts`;
@@ -547,7 +547,7 @@ function onSheet(cmd: string) {
     case 'claim': {
       const e = MAPS[v.rules.map].routes[ui.sel!];
       const opts = payOptions(v, e), pick = ui.pay ?? opts[0];
-      act({ t: 'claim', route: ui.sel, ...(e.color === 'any' && pick ? { color: pick } : {}) });
+      act({ t: 'claim', route: ui.sel, ...(pick ? { color: pick } : {}) });
       ui.sel = null; ui.pay = null;
       break;
     }

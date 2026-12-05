@@ -117,14 +117,31 @@ export const mapOf = (s: { rules: Rules }): MapData => MAPS[s.rules.map];
 export const modeOf = (s: { rules: Rules }) => MODES[s.rules.mode];
 export const isKids = (s: { rules: Rules }) => MODES[s.rules.mode].kids;
 
-/** Colours that appear on cards in this mode. Kids modes use six. */
+const KIDS_COLORS: Color[] = ['coal', 'grain', 'citrus', 'cattle', 'mail', 'produce'];
+
+/** Colours used by this map's routes of one family (train or ship). The deck only holds colours a route can use,
+ *  like the real game: no white cards on a map with no white track. A map with only grey routes gets every colour. */
+function routeColors(rules: Rules, ship: boolean): Color[] {
+  const base = MODES[rules.mode].kids ? KIDS_COLORS : [...COLORS];
+  const used = new Set<string>();
+  for (const r of MAPS[rules.map].routes) if ((kindOf(rules, r) === 'ship') === ship && r.color !== 'any') used.add(r.color);
+  const out = base.filter(c => used.has(c));
+  return out.length ? out : base;
+}
+
+/** Colours of train cards in this game (only colours that appear on the map's train routes). */
 export function cardColors(rules: Rules): Color[] {
-  return MODES[rules.mode].kids ? ['coal', 'grain', 'citrus', 'cattle', 'mail', 'produce'] : [...COLORS];
+  return routeColors(rules, false);
+}
+
+/** Colours of ship cards in this game (Iron & Anchor only: colours on the map's ship routes). */
+export function shipColors(rules: Rules): Color[] {
+  return routeColors(rules, true);
 }
 
 /** Route kinds the mode actually uses; others play as plain train routes. */
 export function kindOf(rules: Rules, r: Route): Route['kind'] {
-  if (rules.mode === 'anchor') return r.kind === 'tunnel' || r.kind === 'ferry' ? 'train' : r.kind;
+  if (rules.mode === 'anchor') return r.kind === 'ship' ? 'ship' : 'train'; // twin-track routes play as ordinary track: one card per space
   if (rules.mode === 'oldworld') return r.kind === 'tunnel' || r.kind === 'ferry' ? r.kind : 'train';
   return r.kind === 'ship' ? 'ship' : 'train';
 }
@@ -198,7 +215,8 @@ export function createGame(o: NewGame): GameState {
   const colors = cardColors(rules);
   if (M.kids) { for (const c of colors) for (let k = 0; k < 11; k++) s.deck.push(c); for (let k = 0; k < 6; k++) s.deck.push('engine'); }
   else if (rules.mode === 'anchor') {
-    for (const c of colors) { for (let k = 0; k < 8; k++) s.deck.push(c); for (let k = 0; k < 3; k++) s.shipDeck.push(c); for (let k = 0; k < 4; k++) s.shipDeck.push(`${c}2` as ShipKey); }
+    for (const c of colors) for (let k = 0; k < 8; k++) s.deck.push(c);
+    for (const c of shipColors(rules)) { for (let k = 0; k < 3; k++) s.shipDeck.push(c); for (let k = 0; k < 4; k++) s.shipDeck.push(`${c}2` as ShipKey); }
     for (let k = 0; k < 14; k++) s.deck.push('engine');
   } else { for (const c of colors) for (let k = 0; k < 12; k++) s.deck.push(c); for (let k = 0; k < 14; k++) s.deck.push('engine'); }
   shuffle(s, s.deck); shuffle(s, s.shipDeck);
@@ -281,7 +299,7 @@ export function routeBlocked(s: GameState, seat: number, r: number): string | nu
 export function paymentFor(rules: Rules, p: Pick<PlayerState, 'hand' | 'ships'>, e: Route, color?: Color | 'engine'): Payment | null {
   const kind = kindOf(rules, e);
   const eng = p.hand.engine;
-  const colorsToTry: (Color | 'engine')[] = e.color !== 'any' ? [e.color] : color ? [color] : [...cardColors(rules), 'engine'];
+  const colorsToTry: (Color | 'engine')[] = e.color !== 'any' ? (color === 'engine' ? ['engine'] : color === e.color ? [e.color] : [e.color, 'engine']) : color ? [color] : [...(kind === 'ship' ? shipColors(rules) : cardColors(rules)), 'engine'];
   let best: Payment | null = null, bestUse = Infinity;
   for (const c of colorsToTry) {
     let pay: Payment | null = null;
@@ -295,7 +313,7 @@ export function paymentFor(rules: Rules, p: Pick<PlayerState, 'hand' | 'ships'>,
         if (need <= eng) pay = { cards: need ? { engine: need } : {}, ships: { ...(one ? { [c]: one } : {}), ...(d ? { [`${c}2`]: d } : {}) }, color: c };
       }
     } else {
-      const total = kind === 'pair' ? e.len * 2 : e.len;
+      const total = e.len;
       const locos = kind === 'ferry' ? e.locos : 0;
       if (c === 'engine') { if (eng >= total) pay = { cards: { engine: total }, ships: {}, color: 'engine' }; }
       else {
@@ -322,7 +340,8 @@ function take(s: GameState, p: PlayerState, pay: Payment) {
 function payColor(p: PlayerState, color: Color | 'engine', n: number): Payment | null {
   if (color === 'engine') return p.hand.engine >= n ? { cards: { engine: n }, ships: {}, color: 'engine' } : null;
   const c = Math.min(p.hand[color], n), e = n - c;
-  return e <= p.hand.engine && c > 0 ? { cards: { [color]: c, ...(e ? { engine: e } : {}) }, ships: {}, color } : null;
+  if (c === 0) return p.hand.engine >= n ? { cards: { engine: n }, ships: {}, color: 'engine' } : null;
+  return e <= p.hand.engine ? { cards: { [color]: c, ...(e ? { engine: e } : {}) }, ships: {}, color } : null;
 }
 
 /** Station cost: 1, then 2, then 3 cards. */
