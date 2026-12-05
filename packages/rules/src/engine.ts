@@ -457,7 +457,7 @@ export function apply(s: GameState, seat: number, a: Action, _now = Date.now()):
       p.offer.forEach((t, i) => { if (!idx.includes(i) && t.kind !== 'long') s.ticketDeck.unshift(t); });
       p.tickets.push(...kept);
       p.offer = null; p.minKeep = 0;
-      log(s, seat, `${p.name} kept ${kept.length} ticket${kept.length === 1 ? '' : 's'}.`);
+      log(s, seat, kept.length ? `${p.name} kept ${kept.length} ticket${kept.length === 1 ? '' : 's'}.` : `${p.name} returned all the tickets.`);
       if (ph.setup) {
         if (s.players.every(x => !x.offer)) { s.phase = { k: 'turn', drawn: 0 }; s.cur = 0; log(s, -1, `${s.players[0].name} goes first.`); }
       } else endTurn(s, seat);
@@ -541,7 +541,7 @@ export function apply(s: GameState, seat: number, a: Action, _now = Date.now()):
       if (ph.k !== 'turn' || ph.drawn > 0) return err('Not now');
       if (!s.ticketDeck.length) return err('No tickets left');
       p.offer = s.ticketDeck.splice(-M.draw.n);
-      p.minKeep = Math.min(M.draw.keep, p.offer.length);
+      p.minKeep = s.rules.returnAll ? 0 : Math.min(M.draw.keep, p.offer.length);
       s.phase = { k: 'tickets', setup: false };
       return { ok: true };
     }

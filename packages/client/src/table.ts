@@ -282,9 +282,9 @@ function offerSheet(v: GameView) {
   const me = v.you!, key = JSON.stringify(me.offer!.map(t => t.c));
   if (ui.offerKey !== key) { ui.offerKey = key; ui.keep = new Set(me.offer!.map((_, i) => i)); }
   const n = ui.keep.size, min = me.minKeep;
-  return `<h3>${(v.phase as any).setup ? 'Your starting tickets' : 'New tickets'}</h3><p class="note">Keep at least ${min}. Finished tickets score their points; unfinished ones lose them at the end.</p>
+  return `<h3>${(v.phase as any).setup ? 'Your starting tickets' : 'New tickets'}</h3><p class="note">${min ? `Keep at least ${min}.` : 'Keep any or none. Returned tickets go under the pile.'} Finished tickets score their points; unfinished ones lose them at the end.</p>
     ${me.offer!.map((t, i) => `<button class="tk${ui.keep.has(i) ? ' on' : ''}" data-keep="${i}" aria-pressed="${ui.keep.has(i)}"><span><b>${esc(ticketName(v, t.c))}</b>${t.kind === 'long' ? '<i class="badge">LONG</i>' : t.kind === 'tour' ? '<i class="badge">TOUR</i>' : ''}<small>${ui.keep.has(i) ? 'Keeping' : 'Tap to keep'}</small></span><b class="pts">${kids(v) ? '' : t.pts}</b></button>`).join('')}
-    <div class="sheetbtns"><button class="pri" data-sh="keep" ${n >= min ? '' : 'disabled'}>Keep ${n}</button></div>`;
+    <div class="sheetbtns"><button class="pri" data-sh="keep" ${n >= min ? '' : 'disabled'}>${n ? `Keep ${n}` : 'Return all'}</button></div>`;
 }
 
 function tunnelSheet(v: GameView) {
