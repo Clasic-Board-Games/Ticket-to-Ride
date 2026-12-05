@@ -240,14 +240,13 @@ export class Board {
       for (let k = 0; k < e.len; k++) {
         const cx = k * seg + 0.8, w = seg - 1.6;
         const gold = kind === 'ferry' && owner === null && k < e.locos;
-        if (owner !== null && this.is3d && kind !== 'ship') continue;
+        if (owner !== null && this.is3d) continue;
         if (kind === 'ship') cars += `<ellipse cx="${(cx + w / 2).toFixed(1)}" cy="0" rx="${(w / 2).toFixed(1)}" ry="${(carH / 2).toFixed(1)}" fill="${fill}" stroke="${edge}" stroke-width="1"/>`;
         else cars += `<rect x="${cx.toFixed(1)}" y="${(-carH / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${carH}" rx="1.2" fill="${gold ? '#e8a91c' : fill}" stroke="${edge}" stroke-width="${kind === 'tunnel' ? 1.2 : 0.9}"${kind === 'tunnel' ? ' stroke-dasharray="2 1.4"' : ''}/>`;
         if (owner !== null) cars += kind === 'ship'
           ? `<circle cx="${(cx + w / 2).toFixed(1)}" cy="0" r="${(carH / 5).toFixed(1)}" fill="#fff" opacity=".9"/>`
           : `<rect x="${(cx + w * 0.3).toFixed(1)}" y="${(-carH / 2 + 1.6).toFixed(1)}" width="${(w * 0.4).toFixed(1)}" height="${(carH - 3.2).toFixed(1)}" rx="1" fill="#fff" opacity=".85"/>`;
         if (kind === 'pair') cars += `<rect x="${cx.toFixed(1)}" y="-.8" width="${w.toFixed(1)}" height="1.6" fill="${edge}" opacity=".7"/>`;
-        if (st.help && owner === null && e.color !== 'any' && seg > 9) cars += `<text x="${(cx + w / 2).toFixed(1)}" y="${(carH / 2 - 1.6).toFixed(1)}" class="ltr" fill="${CARD[e.color].ink}">${CARD[e.color].tag}</text>`;
       }
       rs += `<g transform="translate(${x1.toFixed(1)} ${y1.toFixed(1)}) rotate(${ang.toFixed(2)})" class="rt${owner !== null ? ' own' : ''}${sel ? ' sel' : ''}${last ? ' last' : ''}">`
         + (sel || last ? `<rect x="-2" y="${(-carH / 2 - 2.5).toFixed(1)}" width="${(len + 4).toFixed(1)}" height="${carH + 5}" rx="3" class="glow"/>` : '')
@@ -294,7 +293,8 @@ export class Board {
     for (const [i, el] of this.carEls) if (st.claimed[i] === null || st.claimed[i] === undefined) { el.remove(); this.carEls.delete(i); }
     m.routes.forEach((e, i) => {
       const owner = st.claimed[i];
-      if (owner === null || this.carEls.has(i) || kindOf(st.rules, e) === 'ship') return;
+      if (owner === null || this.carEls.has(i)) return;
+      const ship = kindOf(st.rules, e) === 'ship';
       const fresh = motion && !!prev && (prev[i] === null || prev[i] === undefined);
       const A = m.cities[e.a], B = m.cities[e.b];
       const dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
@@ -308,16 +308,17 @@ export class Board {
       let html = '';
       for (let k = 0; k < e.len; k++) {
         const t = (k + 0.5) * seg, x = x1 + ux * t, y = y1 + uy * t, dl = (k * 0.11).toFixed(2);
-        html += `<div class="car" style="left:${x.toFixed(2)}px;top:${y.toFixed(2)}px;transform:rotate(${ang.toFixed(2)}deg);--dl:${dl}s">`
-          + (fresh ? `<b class="dust" style="left:${(-cl / 2 - 2).toFixed(2)}px;top:${(-D / 2 - 2).toFixed(2)}px;width:${(cl + 4).toFixed(2)}px;height:${(D + 4).toFixed(2)}px"></b>` : '')
-          + `<b class="shd" style="left:${(-cl / 2 - 0.6).toFixed(2)}px;top:${(-D / 2 + 0.6).toFixed(2)}px;width:${(cl + 1.6).toFixed(2)}px;height:${(D + 1.4).toFixed(2)}px"></b>`
-          + `<div class="box">`
+        const shadow = `<b class="shd${ship ? ' hull' : ''}" style="left:${(-cl / 2 - 0.6).toFixed(2)}px;top:${(-D / 2 + 0.6).toFixed(2)}px;width:${(cl + 1.6).toFixed(2)}px;height:${(D + 1.4).toFixed(2)}px"></b>`;
+        const fx = fresh ? `<b class="${ship ? 'splash' : 'dust'}" style="left:${(-cl / 2 - 2).toFixed(2)}px;top:${(-D / 2 - 2).toFixed(2)}px;width:${(cl + 4).toFixed(2)}px;height:${(D + 4).toFixed(2)}px"></b>` : '';
+        html += `<div class="car${ship ? ' boat' : ''}" style="left:${x.toFixed(2)}px;top:${y.toFixed(2)}px;transform:rotate(${ang.toFixed(2)}deg);--dl:${dl}s;--bob:${(k * 0.37).toFixed(2)}s">` + fx + shadow
+          + (ship ? boatBox(cl, D, carH, col) : `<div class="box">`
           + face(cl, D, `translateZ(${H}px)`, `linear-gradient(180deg,${roof} 0%,${col} 45%)`)
           + face(cl, H, `translateZ(${H / 2}px) rotateX(90deg) translateZ(${D / 2}px)`, `linear-gradient(180deg,#14161b 0 22%,${side} 22%)`)
           + face(cl, H, `translateZ(${H / 2}px) rotateX(-90deg) translateZ(${D / 2}px)`, `linear-gradient(0deg,#14161b 0 22%,${side} 22%)`)
           + face(H, D, `translateZ(${H / 2}px) rotateY(90deg) translateZ(${cl / 2}px)`, end)
           + face(H, D, `translateZ(${H / 2}px) rotateY(-90deg) translateZ(${cl / 2}px)`, end)
-          + `</div></div>`;
+          + `</div>`)
+          + `</div>`;
       }
       const g = document.createElement('div');
       g.className = fresh ? 'rt3 fresh' : 'rt3';
@@ -361,4 +362,41 @@ export class Board {
     const e = this.map!.routes[i], A = this.map!.cities[e.a], B = this.map!.cities[e.b];
     return { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
   }
+}
+
+/** A little 3D boat (CSS boxes): hull with a pointed bow, white cabin and a funnel in the owner's colour. Bow faces +x. */
+function boatBox(cl: number, D: number, carH: number, col: string) {
+  const f = (w: number, h: number, xf: string, bg: string, extra = '') =>
+    `<i style="left:${(-w / 2).toFixed(2)}px;top:${(-h / 2).toFixed(2)}px;width:${w.toFixed(2)}px;height:${h.toFixed(2)}px;transform:${xf};background:${bg}${extra}"></i>`;
+  const H = carH * 0.62, W = D * 0.95, hw = W / 2, bow = Math.min(cl * 0.3, W * 0.9), straight = cl - bow;
+  const sx = -cl / 2 + straight / 2; // centre of the straight part
+  const side = shade(col, 0.75), dark = shade(col, 0.5), deck = `linear-gradient(90deg,${shade(col, 0.95)},${shade(col, 1.2)})`;
+  const bl = Math.hypot(bow, hw), ba = (Math.atan2(hw, bow) * 180) / Math.PI, bx = cl / 2 - bow / 2;
+  const hull = `linear-gradient(180deg,${side} 0 55%,#14161b 55% 68%,${dark} 68%)`;
+  const cw = straight * 0.42, cd = W * 0.62, ch = carH * 0.55, cx = -cl / 2 + straight * 0.3;
+  const fs = Math.min(cd * 0.42, cw * 0.4), fh = carH * 0.5, fxp = cx + cw * 0.1;
+  return `<div class="box">`
+    // deck with pointed bow
+    + f(cl, W, `translateZ(${H}px)`, deck, `;clip-path:polygon(0 0,${((straight / cl) * 100).toFixed(1)}% 0,100% 50%,${((straight / cl) * 100).toFixed(1)}% 100%,0 100%)`)
+    // straight sides
+    + f(straight, H, `translateX(${sx.toFixed(2)}px) translateZ(${H / 2}px) rotateX(90deg) translateZ(${hw}px)`, hull)
+    + f(straight, H, `translateX(${sx.toFixed(2)}px) translateZ(${H / 2}px) rotateX(-90deg) translateZ(${hw}px)`, hull.replace('180deg', '0deg'))
+    // bow panels
+    + f(bl, H, `translate(${bx.toFixed(2)}px,${(-hw / 2).toFixed(2)}px) rotateZ(${ba.toFixed(2)}deg) translateZ(${H / 2}px) rotateX(90deg)`, hull)
+    + f(bl, H, `translate(${bx.toFixed(2)}px,${(hw / 2).toFixed(2)}px) rotateZ(${(-ba).toFixed(2)}deg) translateZ(${H / 2}px) rotateX(-90deg)`, hull.replace('180deg', '0deg'))
+    // stern
+    + f(H, W, `translateZ(${H / 2}px) rotateY(-90deg) translateZ(${cl / 2}px)`, dark)
+    // cabin (white box)
+    + f(cw, cd, `translateX(${cx.toFixed(2)}px) translateZ(${H + ch}px)`, '#ffffff')
+    + f(cw, ch, `translateX(${cx.toFixed(2)}px) translateZ(${H + ch / 2}px) rotateX(90deg) translateZ(${cd / 2}px)`, 'linear-gradient(180deg,#f4efe6 0 30%,#3d5a80 30% 52%,#f4efe6 52%)')
+    + f(cw, ch, `translateX(${cx.toFixed(2)}px) translateZ(${H + ch / 2}px) rotateX(-90deg) translateZ(${cd / 2}px)`, 'linear-gradient(0deg,#f4efe6 0 30%,#3d5a80 30% 52%,#f4efe6 52%)')
+    + f(ch, cd, `translateX(${cx.toFixed(2)}px) translateZ(${H + ch / 2}px) rotateY(90deg) translateZ(${cw / 2}px)`, '#ddd6c6')
+    + f(ch, cd, `translateX(${cx.toFixed(2)}px) translateZ(${H + ch / 2}px) rotateY(-90deg) translateZ(${cw / 2}px)`, '#ddd6c6')
+    // funnel in the owner's colour
+    + f(fs, fs, `translateX(${fxp.toFixed(2)}px) translateZ(${H + ch + fh}px)`, '#14161b')
+    + f(fs, fh, `translateX(${fxp.toFixed(2)}px) translateZ(${H + ch + fh / 2}px) rotateX(90deg) translateZ(${fs / 2}px)`, `linear-gradient(180deg,#14161b 0 25%,${col} 25%)`)
+    + f(fs, fh, `translateX(${fxp.toFixed(2)}px) translateZ(${H + ch + fh / 2}px) rotateX(-90deg) translateZ(${fs / 2}px)`, `linear-gradient(0deg,#14161b 0 25%,${col} 25%)`)
+    + f(fh, fs, `translateX(${fxp.toFixed(2)}px) translateZ(${H + ch + fh / 2}px) rotateY(90deg) translateZ(${fs / 2}px)`, shade(col, 0.8))
+    + f(fh, fs, `translateX(${fxp.toFixed(2)}px) translateZ(${H + ch + fh / 2}px) rotateY(-90deg) translateZ(${fs / 2}px)`, shade(col, 0.8))
+    + `</div>`;
 }

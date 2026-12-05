@@ -23,14 +23,14 @@ export const SHIP_ICON = 'M3 14h18l-3 6H6zM12 3v11M12 4l6 8h-6';
 /** A card face as HTML. `n` adds a count badge. */
 export function cardHtml(c: Card | 'any', opts: { n?: number; ship?: 1 | 2; size?: 's' | 'm' | 'l'; help?: boolean; anim?: 'flip' | 'deal'; delay?: number } = {}) {
   const m = CARD[c];
-  const icon = opts.ship ? SHIP_ICON : m.icon;
+  const icon = m.icon;
   const size = opts.size ?? 'm';
   const anim = opts.anim ? ` ${opts.anim}` : '';
   const dl = opts.delay ? `;animation-delay:${opts.delay}s` : '';
-  return `<span class="cardf ${size}${anim}${c === 'engine' ? ' wild' : c === 'steel' ? ' light' : ''}" style="--bg:${m.bg};--ink:${m.ink}${dl}" title="${m.label}${opts.ship === 2 ? ' double ship' : opts.ship ? ' ship' : ''}">`
+  return `<span class="cardf ${size}${anim}${c === 'engine' ? ' wild' : c === 'steel' ? ' light' : ''}${opts.ship ? ' ship' : ''}" style="--bg:${m.bg};--ink:${m.ink}${dl}" title="${m.label}${opts.ship === 2 ? ' double ship' : opts.ship ? ' ship' : ''}">`
     + (icon ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg>` : '')
+    + (opts.ship ? '<i class="wave"></i>' : '')
     + (opts.ship === 2 ? '<i class="x2">×2</i>' : '')
-    + (opts.help && size === 's' ? `<i class="ltr">${m.tag}</i>` : '')
     + (opts.n !== undefined ? `<b class="cnt">${opts.n}</b>` : '')
     + '</span>';
 }
