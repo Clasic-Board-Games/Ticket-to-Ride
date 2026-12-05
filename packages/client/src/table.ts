@@ -40,6 +40,8 @@ const ui = {
   dealtOffer: '',
   /** Running card animations: key -> start time and delay. Kept ~1s so re-renders don't restart or cut them. */
   anims: {} as Record<string, { t: number; d: number }>,
+  /** Size of the ticket cards under Draw cards: 0 small, 1 medium, 2 large. Remembered per device. */
+  tixSize: Math.max(0, Math.min(2, Number(localStorage.getItem('ih-tix') ?? 0) || 0)),
 };
 /** Start (or keep) a card animation for `key`. Returns the options for cardHtml while it runs. */
 function animFor(key: string, start: boolean, anim: 'flip' | 'deal', delay: number) {
@@ -164,6 +166,7 @@ function render() {
   renderBoard(v);
   renderHand(v);
   renderSide(v);
+  renderSideTickets(v);
   renderSheet(v);
   renderLog(v);
   if (v.phase.k === 'over' && result) showResult();
@@ -327,8 +330,9 @@ function offerSheet(v: GameView) {
   return `<h3>${(v.phase as any).setup ? 'Your starting tickets' : 'New tickets'}</h3><p class="note">${min ? `Keep at least ${min}.` : 'Keep any or none. Returned tickets go under the pile.'} Finished tickets score their points; unfinished ones lose them at the end.</p>
     <div class="tgrid">${me.offer!.map((t, i) => ticketCard({
       mapId: v.rules.map, cities: t.c, names: t.c.map(c => cityName(v, c)), pts: kids(v) ? '' : String(t.pts), kind: t.kind,
-      state: ui.keep.has(i) ? 'offer-on' : 'offer-off', note: ui.keep.has(i) ? 'Keeping' : 'Tap to keep', tag: 'button', deal: dealNow ? i : undefined,
-      attrs: `data-keep="${i}" aria-pressed="${ui.keep.has(i)}" aria-label="${esc(ticketName(v, t.c))}${kids(v) ? '' : `, ${t.pts} points`}"`,
+      state: ui.keep.has(i) ? 'offer-on' : 'offer-off', note: ui.keep.has(i) ? '✓ Keeping · tap to return' : 'Tap here to keep', deal: dealNow ? i : undefined,
+      mapAttrs: `data-show-offer="${i}" aria-label="Show ${esc(ticketName(v, t.c))} on the map"`,
+      infoAttrs: `data-keep="${i}" aria-pressed="${ui.keep.has(i)}" aria-label="Keep ${esc(ticketName(v, t.c))}${kids(v) ? '' : `, ${t.pts} points`}"`,
     })).join('')}</div>
     <div class="sheetbtns"><button class="pri" data-sh="keep" ${n >= min ? '' : 'disabled'}>${n ? `Keep ${n}` : 'Return all'}</button></div>`;
 }
@@ -349,12 +353,30 @@ function ticketsSheet(v: GameView) {
   if (!me) return `<h3>Table rules</h3><ul>${T!.summary.map(x => `<li>${esc(x)}</li>`).join('')}</ul><div class="sheetbtns"><button data-sh="close">Back to the map</button></div>`;
   const M = MODES[v.rules.mode];
   return `<h3>Your tickets</h3><p class="note">${M.kids ? `Finish ${M.goal} to win. You hold ${M.hold} at a time.` : 'Ringed cities on the map are on your open tickets.'}</p>
-    ${me.tickets.length ? `<div class="tgrid">${me.tickets.map(t => ticketCard({
-      mapId: v.rules.map, cities: t.c, names: t.c.map(c => cityName(v, c)), pts: M.kids ? '' : (t.ok ? '+' : '−') + t.pts, kind: t.kind,
-      state: t.ok ? 'done' : 'open', note: t.ok ? 'Connected' : 'Not connected yet',
-    })).join('')}</div>` : '<p class="note">No tickets yet.</p>'}
+    ${me.tickets.length ? `<div class="tgrid">${myTicketCards(v)}</div>` : '<p class="note">No tickets yet.</p>'}
     <details><summary>Table rules</summary><ul>${T!.summary.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>
     <div class="sheetbtns"><button data-sh="close">Back to the map</button></div>`;
+}
+
+/** Your tickets as cards; tapping one flashes its route on the map. */
+function myTicketCards(v: GameView) {
+  const me = v.you!, M = MODES[v.rules.mode];
+  return me.tickets.map((t, i) => ticketCard({
+    mapId: v.rules.map, cities: t.c, names: t.c.map(c => cityName(v, c)), pts: M.kids ? '' : (t.ok ? '+' : '−') + t.pts, kind: t.kind,
+    state: t.ok ? 'done' : 'open', note: t.ok ? 'Connected' : 'Tap to see it on the map', tag: 'button',
+    attrs: `data-show="${i}" aria-label="Show ${esc(ticketName(v, t.c))} on the map"`,
+  })).join('');
+}
+
+function renderSideTickets(v: GameView) {
+  const me = v.you;
+  const game = $('#game');
+  for (const n of [0, 1, 2]) game.classList.toggle(`tix-${n}`, !!me && ui.tixSize === n);
+  if (!me) { put('#sideTix', ''); return; }
+  const done = me.tickets.filter(t => t.ok).length;
+  const sizes = ['Bigger tickets', 'Biggest tickets', 'Smaller tickets'];
+  put('#sideTix', `<div class="tixhead"><span class="lbl">YOUR TICKETS <b>${done}/${me.tickets.length}</b></span><button data-tsz aria-label="${sizes[ui.tixSize]}" title="${sizes[ui.tixSize]}">${ui.tixSize === 2 ? '−' : '+'}</button></div>`
+    + (me.tickets.length ? `<div class="tgrid side">${myTicketCards(v)}</div>` : '<p class="note">No tickets yet.</p>'));
 }
 
 /** Colours this hand could pay a route with. */
@@ -577,6 +599,19 @@ export function initTable() {
     else if (b.dataset.draw) act({ t: 'draw', market: b.dataset.draw === 'ship' ? 'ship' : 'train', i: -1 });
     ui.sel = null; ui.pick = null; ui.city = null;
   });
+  $('#sideTix').addEventListener('click', e => {
+    const t = e.target as HTMLElement;
+    if (t.closest('[data-tsz]')) {
+      ui.tixSize = (ui.tixSize + 1) % 3;
+      localStorage.setItem('ih-tix', String(ui.tixSize));
+      render();
+      setTimeout(() => board?.fit(), 50);
+      return;
+    }
+    const show = t.closest<HTMLElement>('[data-show]');
+    const tk = show && T?.view?.you?.tickets[+show.dataset.show!];
+    if (tk) board?.highlight(tk.c);
+  });
   $('#actions').addEventListener('click', e => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-act]');
     if (!b || b.disabled) return;
@@ -587,6 +622,13 @@ export function initTable() {
   });
   $('#sheet').addEventListener('click', e => {
     const t = e.target as HTMLElement;
+    const show = t.closest<HTMLElement>('[data-show],[data-show-offer]');
+    if (show && T?.view?.you) {
+      const you = T.view.you, list = show.dataset.show !== undefined ? you.tickets : you.offer ?? [];
+      const tk = list[+(show.dataset.show ?? show.dataset.showOffer!)];
+      if (tk) board?.highlight(tk.c);
+      return;
+    }
     const keep = t.closest<HTMLElement>('[data-keep]');
     if (keep) { const i = +keep.dataset.keep!; ui.keep.has(i) ? ui.keep.delete(i) : ui.keep.add(i); render(); return; }
     const pay = t.closest<HTMLElement>('[data-pay]');
