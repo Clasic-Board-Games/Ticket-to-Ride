@@ -164,7 +164,7 @@ function drawShip(s: GameState): ShipKey | null {
   return s.shipDeck.pop() ?? null;
 }
 
-/** Fill empty face-up slots. With a 5-card row, 3 or more face-up Engines are cleared and dealt again. */
+/** Fill empty face-up slots. With a 5-card row, 3 or more face-up Rainbows are cleared and dealt again. */
 function refill(s: GameState) {
   for (let tries = 0; tries < 4; tries++) {
     for (let i = 0; i < s.faceUp.length; i++) if (!s.faceUp[i]) s.faceUp[i] = drawCard(s);
@@ -276,7 +276,7 @@ export function routeBlocked(s: GameState, seat: number, r: number): string | nu
 
 /**
  * Cheapest way for a hand to pay for a route in a colour. Colour is the route's own colour, or the
- * chosen one on a grey route ('engine' means Engines only). Returns null when the hand can't pay.
+ * chosen one on a grey route ('engine' means Rainbows only). Returns null when the hand can't pay.
  */
 export function paymentFor(rules: Rules, p: Pick<PlayerState, 'hand' | 'ships'>, e: Route, color?: Color | 'engine'): Payment | null {
   const kind = kindOf(rules, e);
@@ -318,7 +318,7 @@ function take(s: GameState, p: PlayerState, pay: Payment) {
   for (const [c, n] of Object.entries(pay.ships) as [ShipKey, number][]) { p.ships[c] = (p.ships[c] ?? 0) - n; for (let k = 0; k < n; k++) s.shipDiscard.push(c); }
 }
 
-/** Cards of one colour (plus Engines) to pay a cost of n. */
+/** Cards of one colour (plus Rainbows) to pay a cost of n. */
 function payColor(p: PlayerState, color: Color | 'engine', n: number): Payment | null {
   if (color === 'engine') return p.hand.engine >= n ? { cards: { engine: n }, ships: {}, color: 'engine' } : null;
   const c = Math.min(p.hand[color], n), e = n - c;
@@ -328,7 +328,7 @@ function payColor(p: PlayerState, color: Color | 'engine', n: number): Payment |
 /** Station cost: 1, then 2, then 3 cards. */
 export const stationCost = (s: GameState, p: PlayerState) => s.rules.stations - p.stations + 1;
 
-/** Harbor cost: 2 train cards and 2 ship cards of one colour; Engines can stand in for either. */
+/** Harbor cost: 2 train cards and 2 ship cards of one colour; Rainbows can stand in for either. */
 export function harborPayment(p: PlayerState, color: Color): Payment | null {
   const tc = Math.min(p.hand[color], 2);
   const s1 = p.ships[color] ?? 0, s2 = p.ships[`${color}2` as ShipKey] ?? 0;
@@ -482,7 +482,7 @@ export function apply(s: GameState, seat: number, a: Action, _now = Date.now()):
       else {
         const row = ship ? s.shipFaceUp : s.faceUp;
         if (!(i >= 0 && i < row.length) || !row[i]) return err('That card is gone');
-        if (!ship && row[i] === 'engine') { if (ph.drawn > 0) return err('A face-up Engine has to be your only draw'); wholeTurn = true; }
+        if (!ship && row[i] === 'engine') { if (ph.drawn > 0) return err('A face-up Rainbow has to be your only draw'); wholeTurn = true; }
         card = row[i]; row[i] = null;
       }
       if (!card) return err('That deck is empty');
@@ -528,7 +528,7 @@ export function apply(s: GameState, seat: number, a: Action, _now = Date.now()):
       let extraC = 0, extraE = 0;
       if (ph.color === 'engine') extraE = ph.extra;
       else { extraC = Math.min(left[ph.color], ph.extra); extraE = ph.extra - extraC; }
-      if (extraE > left.engine) return err(`You need ${ph.extra} more ${ph.color === 'engine' ? 'Engines' : 'matching cards or Engines'}`);
+      if (extraE > left.engine) return err(`You need ${ph.extra} more ${ph.color === 'engine' ? 'Rainbows' : 'matching cards or Rainbows'}`);
       take(s, p, base);
       take(s, p, { cards: { ...(extraC ? { [ph.color]: extraC } : {}), ...(extraE ? { engine: extraE } : {}) }, ships: {}, color: ph.color });
       s.phase = { k: 'turn', drawn: 0 };

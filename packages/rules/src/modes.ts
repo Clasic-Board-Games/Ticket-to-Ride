@@ -147,7 +147,7 @@ export function rulesSummary(r: Rules): string[] {
     } else {
       out.push(`${r.trains} trains each. When someone is down to 2 or fewer, everyone gets one more turn.`);
       if (r.mode === 'oldworld') {
-        out.push('Tunnels flip 3 cards and can cost more. Ferries need Engines on their marked spaces.');
+        out.push('Tunnels flip 3 cards and can cost more. Ferries need Rainbows on their marked spaces.');
         if (r.stations) out.push(`${r.stations} stations each: cost 1, 2, then 3 cards. Each borrows one rival route out of its city for your tickets. Unbuilt stations score 4 each.`);
       }
       if (r.longest) out.push('Longest continuous line scores 10 bonus points.');
