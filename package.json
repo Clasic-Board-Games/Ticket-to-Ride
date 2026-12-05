@@ -1,0 +1,19 @@
+{
+  "name": "iron-horizon",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Iron Horizon: an online route-building train game for family play, with five modes and four bot levels",
+  "workspaces": ["packages/rules", "packages/server", "packages/launcher-mock", "packages/client"],
+  "scripts": {
+    "build": "npm run build -w @iron/rules && npm run build -w @iron/server && npm run build -w @iron/launcher-mock && npm run build -w @iron/client",
+    "test": "npm test -w @iron/rules && npm test -w @iron/server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "maps": "node tools/export-maps.mjs",
+    "dev": "npm run build -w @iron/rules && concurrently -n launcher,server,client -c blue,green,magenta \"npm run dev -w @iron/launcher-mock\" \"npm run dev -w @iron/server\" \"npm run dev -w @iron/client\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": { "node": ">=20" }
+}
