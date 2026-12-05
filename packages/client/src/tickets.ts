@@ -38,6 +38,10 @@ export interface TicketCardOpts {
   tag?: 'button' | 'div';
   /** Deal-in animation, staggered by this index. */
   deal?: number;
+  /** Makes the mini map its own button (e.g. "show on the map") with these attributes. */
+  mapAttrs?: string;
+  /** Makes the name strip its own button (e.g. keep / return) with these attributes. */
+  infoAttrs?: string;
 }
 
 /** A route ticket drawn as a card: a mini map with the route marked, the city names and the points. */
@@ -66,11 +70,15 @@ export function ticketCard(o: TicketCardOpts) {
   const cls = `tcard ${o.state}${o.kind === 'long' ? ' long' : ''}${o.deal !== undefined ? ' deal' : ''}`;
   const st = o.deal !== undefined ? ` style="animation-delay:${(o.deal * 0.14).toFixed(2)}s"` : '';
   return `<${tag} class="${cls}"${st} ${o.attrs ?? ''}>`
+    + (o.mapAttrs ? `<button type="button" class="tmap" ${o.mapAttrs}>` : '')
     + `<svg class="mm" viewBox="${x0.toFixed(1)} ${y0.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}" aria-hidden="true"><use href="#${sid}" width="${m.W}" height="${m.H}"/>${dots}${line}${ends}${labels}</svg>`
+    + (o.mapAttrs ? '<i class="tshow">Show on map</i></button>' : '')
     + (o.pts ? `<b class="tpts">${o.pts}</b>` : '')
     + (o.kind === 'long' ? '<i class="tbadge">LONG</i>' : o.kind === 'tour' ? '<i class="tbadge">TOUR</i>' : '')
     + (o.state === 'done' ? '<i class="tstamp">DONE</i>' : '')
-    + `<span class="tinfo"><b>${o.names.map(esc).join(' → ')}</b><small>${esc(o.note)}</small></span>`
+    + (o.infoAttrs
+      ? `<button type="button" class="tinfo" ${o.infoAttrs}><b>${o.names.map(esc).join(' → ')}</b><small>${esc(o.note)}</small></button>`
+      : `<span class="tinfo"><b>${o.names.map(esc).join(' → ')}</b><small>${esc(o.note)}</small></span>`)
     + `</${tag}>`;
 }
 

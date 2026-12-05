@@ -358,3 +358,46 @@ body:not(.lay-desktop) #leaveBtn, #leaveBtn { min-height: 36px; }
 button.tcard:hover { transform: translateY(-3px) rotateX(6deg); }
 button.tcard.offer-on:hover { transform: translateY(-5px) rotateX(6deg); }
 @media (prefers-reduced-motion: reduce) { .cardf.flip, .cardf.flip > *, .cardf.deal, .cardf.deal .cnt, .tcard.deal { animation: none; } }
+
+/* Your tickets under Draw cards, in three sizes; the map flashes a ticket's route when one is tapped. */
+#sideTix { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.tixhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px; }
+.tixhead .lbl b { color: var(--ink); }
+.tixhead button { width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: 8px; font: 800 18px/1 Inter, sans-serif; display: grid; place-items: center; }
+.tgrid.side { --tw: 130px; grid-template-columns: repeat(auto-fill, minmax(var(--tw), 1fr)); gap: 8px; perspective: none; }
+#game.tix-1 .tgrid.side { --tw: 200px; }
+#game.tix-2 .tgrid.side { --tw: 290px; }
+.tgrid.side .tcard .tinfo { font-size: 11.5px; padding: 5px 8px 7px; }
+.tgrid.side .tcard .tpts { min-width: 28px; height: 28px; font-size: 15px; right: 5px; top: 5px; }
+#game.tix-0 .tgrid.side .tcard .tinfo small { display: none; }
+#game.tix-1 .tgrid.side .tcard .tinfo, #game.tix-2 .tgrid.side .tcard .tinfo { font-size: 13px; }
+#game.tix-2 .tgrid.side .tcard .tpts { min-width: 36px; height: 36px; font-size: 19px; }
+#game.tix-1 { grid-template-columns: 144px minmax(0, 1fr) 240px; }
+#game.tix-2 { grid-template-columns: 144px minmax(0, 1fr) 330px; }
+@media (min-width: 1100px) and (min-height: 600px) {
+  #game.tix-1 { grid-template-columns: 220px minmax(0, 1fr) 380px; }
+  #game.tix-2 { grid-template-columns: 220px minmax(0, 1fr) 480px; }
+}
+@media (orientation: portrait) and (max-width: 820px) {
+  #game.tix-0, #game.tix-1, #game.tix-2 { grid-template-columns: minmax(0, 1fr); }
+  #sideTix { flex: 1 1 100%; }
+  .tgrid.side { display: flex; overflow-x: auto; }
+  .tgrid.side .tcard { flex: 0 0 var(--tw); }
+  #game.tix-1 .tgrid.side { --tw: 170px; }
+  #game.tix-2 .tgrid.side { --tw: 230px; }
+}
+.tcard .tmap { display: block; position: relative; padding: 0; border: 0; border-radius: 0; background: none; width: 100%; min-height: 0; cursor: zoom-in; }
+.tcard .tmap .tshow { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); font: 700 10px/1 Inter, sans-serif; font-style: normal; padding: 4px 8px; border-radius: 999px; background: rgba(20, 22, 27, .8); color: #fff; white-space: nowrap; opacity: .9; }
+.tcard button.tinfo { border: 0; border-radius: 0; background: none; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; min-height: 44px; }
+.tcard.offer-on button.tinfo { background: rgba(232, 169, 28, .18); }
+button.tcard[data-show] { cursor: zoom-in; }
+svg.board .hl { pointer-events: none; }
+svg.board .hlu { fill: none; stroke: rgba(20, 22, 27, .75); stroke-width: 8; stroke-linecap: round; animation: hl-blink 1s ease-in-out infinite; }
+svg.board .hll { fill: none; stroke: #fff; stroke-width: 4; stroke-dasharray: 8 6; stroke-linecap: round; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .9)); animation: hl-dash 1s linear infinite, hl-blink 1s ease-in-out infinite; }
+svg.board .hlp { fill: none; stroke: #fff; stroke-width: 4.5; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .9)); animation: hl-blink .8s ease-in-out infinite; }
+svg.board .hlr.two { animation-delay: .6s; }
+svg.board .hlr { fill: none; stroke: #fff; stroke-width: 3.5; transform-box: fill-box; transform-origin: center; animation: hl-ring 1.2s ease-out infinite; }
+@keyframes hl-blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes hl-ring { 0% { transform: scale(1); opacity: .95; } 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes hl-dash { to { stroke-dashoffset: -28; } }
+@media (prefers-reduced-motion: reduce) { svg.board .hll, svg.board .hlp, svg.board .hlr, svg.board .hlu { animation: none; } }

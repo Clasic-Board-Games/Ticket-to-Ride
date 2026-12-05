@@ -49,6 +49,8 @@ export class Board {
   private vp: SVGGElement;
   private routesG: SVGGElement;
   private citiesG: SVGGElement;
+  private hlG: SVGGElement;
+  private hlT = 0;
   private map: MapData | null = null;
   private mapId: MapId | null = null;
   private view = { s: 1, tx: 0, ty: 0 };
@@ -65,6 +67,8 @@ export class Board {
     this.vp = document.createElementNS(NS, 'g');
     this.routesG = document.createElementNS(NS, 'g');
     this.citiesG = document.createElementNS(NS, 'g');
+    this.hlG = document.createElementNS(NS, 'g');
+    this.hlG.setAttribute('class', 'hl');
     this.svg.append(this.vp);
     this.plane = document.createElement('div');
     this.plane.className = 'plane';
@@ -89,7 +93,8 @@ export class Board {
     if (art.decor) bg += art.decor;
     if (art.title && !art.decor) bg += `<text x="24" y="${m.H - 18}" class="mtitle">${art.title}</text>`;
     this.vp.innerHTML = `<g class="art">${bg}</g>`;
-    this.vp.append(this.routesG, this.citiesG);
+    this.vp.append(this.routesG, this.citiesG, this.hlG);
+    this.hlG.innerHTML = '';
     this.svg.setAttribute('viewBox', `0 0 ${m.W} ${m.H}`);
     this.svg.setAttribute('width', String(m.W));
     this.svg.setAttribute('height', String(m.H));
@@ -157,12 +162,13 @@ export class Board {
   }
 
   /** Glide the camera so a map point is centred (used when a route is placed). */
-  private flyTo(x: number, y: number) {
-    if (this.ptrs.size || reduceMotion()) return;
+  private flyTo(x: number, y: number, force = false) {
+    if (this.ptrs.size) return;
+    if (reduceMotion()) { if (force) this.focus(x, y); return; }
     // Only move when the route is near the edge or off screen, so the board doesn't jump around every turn.
     const v = this.view, w = this.host.clientWidth, h = this.host.clientHeight - this.padBottom;
     const sx = v.tx + x * v.s, sy = h / 2 + (v.ty + y * v.s - h / 2) * (this.is3d ? COS : 1);
-    if (sx > w * 0.15 && sx < w * 0.85 && sy > h * 0.15 && sy < h * 0.85) return;
+    if (!force && sx > w * 0.15 && sx < w * 0.85 && sy > h * 0.15 && sy < h * 0.85) return;
     clearTimeout(this.flyT);
     this.plane.classList.add('fly');
     this.focus(x, y);
@@ -332,6 +338,23 @@ export class Board {
         if (!flew) { flew = true; this.flyTo(mx, my); }
       }
     });
+  }
+
+  /** Flash white rings on these cities (a ticket's route) and glide the map to them. Clears itself after a few seconds. */
+  highlight(ids: number[]) {
+    const m = this.map;
+    if (!m) return;
+    clearTimeout(this.hlT);
+    const pts = ids.map(i => m.cities[i]).filter(Boolean);
+    if (!pts.length) { this.hlG.innerHTML = ''; return; }
+    const R = m.cities.length > 60 ? 4.5 : m.cities.length > 30 ? 5.5 : 7;
+    const line = pts.map(c => `${c.x},${c.y}`).join(' ');
+    let h = pts.length > 1 ? `<polyline class="hlu" points="${line}"/><polyline class="hll" points="${line}"/>` : '';
+    for (const c of pts) h += `<circle class="hlu" cx="${c.x}" cy="${c.y}" r="${R + 7}"/><circle class="hlp" cx="${c.x}" cy="${c.y}" r="${R + 7}"/><circle class="hlr" cx="${c.x}" cy="${c.y}" r="${R + 7}"/><circle class="hlr two" cx="${c.x}" cy="${c.y}" r="${R + 7}"/>`;
+    this.hlG.innerHTML = h;
+    const cx = pts.reduce((a, c) => a + c.x, 0) / pts.length, cy = pts.reduce((a, c) => a + c.y, 0) / pts.length;
+    this.flyTo(cx, cy, true);
+    this.hlT = window.setTimeout(() => { this.hlG.innerHTML = ''; }, 7000);
   }
 
   routeCenter(i: number) {
