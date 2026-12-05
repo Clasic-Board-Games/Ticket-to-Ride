@@ -1,9 +1,9 @@
 // Minimal service worker: makes the game installable and caches the app shell.
 // Game data always comes live from the server; nothing about a match is cached.
-const CACHE = 'iron-horizon-v1';
+const CACHE = 'iron-horizon-v2';
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './manifest.webmanifest', './icon.svg', './favicon.svg'])));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './manifest.webmanifest', './icon.svg', './favicon.svg', './icon-192.png'])));
   self.skipWaiting();
 });
 

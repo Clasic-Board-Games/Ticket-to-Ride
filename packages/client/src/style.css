@@ -51,7 +51,10 @@ nav a.on { background: #2a2d35; color: #fff; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
 .hero { border-radius: 18px; padding: 26px 22px; color: var(--cream); background: linear-gradient(120deg, #14161b 0 45%, #2a1b14 70%, #ff5a36 140%); position: relative; overflow: hidden; }
 .hero::after { content: ''; position: absolute; right: -30px; bottom: 18px; width: 60%; height: 10px; background: repeating-linear-gradient(90deg, var(--gold) 0 26px, transparent 26px 32px); transform: rotate(-8deg); opacity: .8; }
+.hero { display: flex; align-items: center; gap: 22px; }
+.heromark { width: 150px; height: 150px; flex: none; position: relative; z-index: 1; }
 .hero h1 { font-size: 44px; font-weight: 900; letter-spacing: 3px; }
+.hero h1 span, .logo span, #login h1 span { color: var(--gold); }
 .hero p { margin: 4px 0 0; max-width: 520px; color: #d9d2c3; }
 .rkhead { display: flex; justify-content: space-between; align-items: baseline; }
 .rkchips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
@@ -95,6 +98,7 @@ nav a.on { background: #2a2d35; color: #fff; }
 .swatch { width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 3px solid transparent; }
 .swatch.on { border-color: var(--night); box-shadow: 0 0 0 2px #fff inset; }
 .status { display: flex; flex-direction: column; gap: 4px; }
+@media (max-width: 560px) { .heromark { width: 88px; height: 88px; } }
 @media (max-width: 760px) { .setup { grid-template-columns: 1fr; } h2 { font-size: 28px; } .hero h1 { font-size: 34px; } }
 
 /* ------------------------------------------------ modal, toast, login */
@@ -107,7 +111,8 @@ table.res td small { color: var(--mute); }
 #toast { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); background: var(--night); color: var(--cream); padding: 10px 16px; border-radius: 12px; font-weight: 600; z-index: 60; box-shadow: 0 8px 24px rgba(0, 0, 0, .3); max-width: 92vw; text-align: center; }
 #login { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: linear-gradient(135deg, #14161b, #2a1b14); color: var(--cream); padding: 20px; }
 #login .box { display: flex; flex-direction: column; gap: 14px; max-width: 420px; text-align: center; }
-#login h1 { font-size: 54px; font-weight: 900; letter-spacing: 4px; color: var(--gold); }
+#login h1 { font-size: 54px; font-weight: 900; letter-spacing: 4px; color: var(--cream); }
+.loginmark { align-self: center; }
 
 /* ------------------------------------------------ cards */
 .cardf { position: relative; flex: none; display: inline-grid; place-items: center; border-radius: 7px; background: var(--bg); border: 2px solid var(--cream); color: var(--ink); }

@@ -7,13 +7,13 @@
 <title>Iron Horizon</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
 <header>
-  <div class="logo"><img src="./favicon.svg" alt="" width="28" height="28">IRON HORIZON</div>
+  <div class="logo"><img src="./favicon.svg" alt="" width="34" height="34">IRON <span>HORIZON</span></div>
   <nav>
     <a href="#play" data-v="play">Play</a>
     <a href="#lobby" data-v="lobby">Lobby</a>
@@ -65,7 +65,7 @@
 </section>
 
 <section id="lobby" class="view"><div class="band">
-  <div class="hero"><div><h1>IRON HORIZON</h1><p>Claim routes, connect cities, race the family across five ways to play.</p></div></div>
+  <div class="hero"><img src="./favicon.svg" alt="" class="heromark" width="150" height="150"><div><h1>IRON <span>HORIZON</span></h1><p>Claim routes, connect cities, race the family across five ways to play.</p></div></div>
   <p class="note" id="lobbyState">Connecting…</p>
   <div class="card ranked">
     <div class="rkhead"><h3>Quick match</h3><a href="#ranks" class="note">Rankings</a></div>
@@ -147,7 +147,7 @@
 
 <div class="modal" id="M" hidden></div>
 <div id="toast" hidden></div>
-<div id="login" hidden><div class="box"><h1>IRON HORIZON</h1><p id="loginMsg">Open the game from your game launcher to sign in.</p>
+<div id="login" hidden><div class="box"><img src="./favicon.svg" alt="" width="180" height="180" class="loginmark"><h1>IRON <span>HORIZON</span></h1><p id="loginMsg">Open the game from your game launcher to sign in.</p>
   <form id="devLogin" class="say" hidden><input id="devName" maxlength="24" placeholder="Your name (dev sign-in)" aria-label="Your name"><button class="pri">Play</button></form></div></div>
 <script type="module" src="/src/main.ts"></script>
 </body>
