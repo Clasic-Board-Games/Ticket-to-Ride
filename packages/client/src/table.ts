@@ -33,7 +33,24 @@ const ui = {
   keep: new Set<number>(),
   offerKey: '',
   split: 20,
+  /** Last cards seen, to animate what changed (market flips, cards dealt to the hand, new ticket offers). */
+  seenFaceUp: null as (string | null)[] | null,
+  seenShipUp: null as (string | null)[] | null,
+  seenHand: null as Record<string, number> | null,
+  dealtOffer: '',
+  /** Running card animations: key -> start time and delay. Kept ~1s so re-renders don't restart or cut them. */
+  anims: {} as Record<string, { t: number; d: number }>,
 };
+/** Start (or keep) a card animation for `key`. Returns the options for cardHtml while it runs. */
+function animFor(key: string, start: boolean, anim: 'flip' | 'deal', delay: number) {
+  const now = Date.now(), a = ui.anims[key];
+  if (start) ui.anims[key] = { t: now, d: a && now - a.t < 1100 ? a.d : delay };
+  const cur = ui.anims[key];
+  if (!cur) return {};
+  if (now - cur.t > 1100) { delete ui.anims[key]; return {}; }
+  return { anim, delay: cur.d };
+}
+const motionOk = () => !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 const V = () => T?.view ?? null;
 const you = () => (T?.you ?? null) as number | null;
@@ -225,12 +242,17 @@ function renderHand(v: GameView) {
   put('#handTabs', anchor
     ? `<button data-tab="train" class="${ui.tab === 'train' ? 'on' : ''}">TRAINS ${trainN}</button><button data-tab="ship" class="${ui.tab === 'ship' ? 'on' : ''}">SHIPS ${shipN}</button>`
     : `<span class="hlbl">HAND<b>${trainN}</b></span>`);
+  // Cards whose count went up since the last render get dealt in.
+  const seen = ui.seenHand, now: Record<string, number> = { ...me.hand, ...Object.fromEntries(Object.entries(me.ships).map(([k, n]) => [`s:${k}`, n ?? 0])) };
+  ui.seenHand = now;
+  let order = 0;
+  const deal = (key: string) => animFor(`h:${key}`, !!seen && motionOk() && (now[key] ?? 0) > (seen[key] ?? 0), 'deal', 0.08 * order++);
   let html = '';
   if (!anchor || ui.tab === 'train') {
-    for (const c of [...cardColors(v.rules), 'engine'] as Card[]) if (me.hand[c]) html += cardHtml(c, { n: me.hand[c], help: help() });
+    for (const c of [...cardColors(v.rules), 'engine'] as Card[]) if (me.hand[c]) html += cardHtml(c, { n: me.hand[c], help: help(), ...deal(c) });
   } else {
-    for (const c of cardColors(v.rules)) for (const k of [c, `${c}2`] as ShipKey[]) if (me.ships[k]) html += cardHtml(c, { n: me.ships[k], ship: shipValue(k) as 1 | 2, help: help() });
-    if (me.hand.engine) html += cardHtml('engine', { n: me.hand.engine, help: help() });
+    for (const c of cardColors(v.rules)) for (const k of [c, `${c}2`] as ShipKey[]) if (me.ships[k]) html += cardHtml(c, { n: me.ships[k], ship: shipValue(k) as 1 | 2, help: help(), ...deal(`s:${k}`) });
+    if (me.hand.engine) html += cardHtml('engine', { n: me.hand.engine, help: help(), ...deal('engine') });
   }
   put('#hand', html || '<span class="note">No cards yet</span>');
 }
@@ -242,11 +264,15 @@ function renderSide(v: GameView) {
   if (M.kids) {
     put('#market', `<button class="draw2" data-draw="deck" ${turn ? '' : 'disabled'}>DRAW 2<small>from the top · ${v.deck} left</small></button>`);
   } else {
-    const row = v.faceUp.map((c, i) => `<button class="mk" data-fu="${i}" ${turn && c && !(c === 'engine' && drawn) ? '' : 'disabled'} aria-label="Take ${c ? CARD[c].label : 'empty'}">${c ? cardHtml(c, { size: 'l', help: help() }) : ''}</button>`).join('');
-    let html = `<div class="mkrow">${row}<button class="mk deck" data-draw="deck" ${turn && v.deck ? '' : 'disabled'}>DECK<small>${v.deck}</small></button></div>`;
+    // A face-up slot that changed since the last render flips over.
+    const prevUp = ui.seenFaceUp, prevShip = ui.seenShipUp;
+    ui.seenFaceUp = v.faceUp.slice(); ui.seenShipUp = v.shipFaceUp.slice();
+    const flip = (prev: (string | null)[] | null, c: string | null, i: number, pre = 'f') => (c ? animFor(`${pre}:${i}:${c}`, !!prev && prev[i] !== c && motionOk(), 'flip', 0.06 * i) : {});
+    const row = v.faceUp.map((c, i) => `<button class="mk" data-fu="${i}" ${turn && c && !(c === 'engine' && drawn) ? '' : 'disabled'} aria-label="Take ${c ? CARD[c].label : 'empty'}">${c ? cardHtml(c, { size: 'l', help: help(), ...flip(prevUp, c, i) }) : ''}</button>`).join('');
+    let html = `<div class="mkrow">${row}<button class="mk deck" data-draw="deck" ${turn && v.deck ? '' : 'disabled'}><span class="cback"></span><b>DECK</b><small>${v.deck}</small></button></div>`;
     if (v.rules.mode === 'anchor') {
-      const srow = v.shipFaceUp.map((k, i) => `<button class="mk" data-sfu="${i}" ${turn && k ? '' : 'disabled'} aria-label="Take ship card">${k ? cardHtml(shipColor(k), { size: 'l', ship: shipValue(k) as 1 | 2, help: help() }) : ''}</button>`).join('');
-      html += `<div class="lbl sub">SHIPS</div><div class="mkrow">${srow}<button class="mk deck" data-draw="ship" ${turn && v.shipDeck ? '' : 'disabled'}>SHIPS<small>${v.shipDeck}</small></button></div>`;
+      const srow = v.shipFaceUp.map((k, i) => `<button class="mk" data-sfu="${i}" ${turn && k ? '' : 'disabled'} aria-label="Take ship card">${k ? cardHtml(shipColor(k), { size: 'l', ship: shipValue(k) as 1 | 2, help: help(), ...flip(prevShip, k, i, 's') }) : ''}</button>`).join('');
+      html += `<div class="lbl sub">SHIPS</div><div class="mkrow">${srow}<button class="mk deck" data-draw="ship" ${turn && v.shipDeck ? '' : 'disabled'}><span class="cback"></span><b>SHIPS</b><small>${v.shipDeck}</small></button></div>`;
     }
     put('#market', html);
   }
@@ -295,10 +321,13 @@ function offerSheet(v: GameView) {
   const me = v.you!, key = JSON.stringify(me.offer!.map(t => t.c));
   if (ui.offerKey !== key) { ui.offerKey = key; ui.keep = new Set(me.offer!.map((_, i) => i)); }
   const n = ui.keep.size, min = me.minKeep;
+  // Deal the cards in once per new offer.
+  const dealNow = ui.dealtOffer !== key && motionOk();
+  if (dealNow) { ui.dealtOffer = key; setTimeout(() => { if (T?.view) renderSheet(T.view); }, 1200); }
   return `<h3>${(v.phase as any).setup ? 'Your starting tickets' : 'New tickets'}</h3><p class="note">${min ? `Keep at least ${min}.` : 'Keep any or none. Returned tickets go under the pile.'} Finished tickets score their points; unfinished ones lose them at the end.</p>
     <div class="tgrid">${me.offer!.map((t, i) => ticketCard({
       mapId: v.rules.map, cities: t.c, names: t.c.map(c => cityName(v, c)), pts: kids(v) ? '' : String(t.pts), kind: t.kind,
-      state: ui.keep.has(i) ? 'offer-on' : 'offer-off', note: ui.keep.has(i) ? 'Keeping' : 'Tap to keep', tag: 'button',
+      state: ui.keep.has(i) ? 'offer-on' : 'offer-off', note: ui.keep.has(i) ? 'Keeping' : 'Tap to keep', tag: 'button', deal: dealNow ? i : undefined,
       attrs: `data-keep="${i}" aria-pressed="${ui.keep.has(i)}" aria-label="${esc(ticketName(v, t.c))}${kids(v) ? '' : `, ${t.pts} points`}"`,
     })).join('')}</div>
     <div class="sheetbtns"><button class="pri" data-sh="keep" ${n >= min ? '' : 'disabled'}>${n ? `Keep ${n}` : 'Return all'}</button></div>`;
