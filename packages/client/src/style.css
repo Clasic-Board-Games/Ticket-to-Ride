@@ -130,7 +130,7 @@ table.res td small { color: var(--mute); }
 .cardf svg { width: 55%; height: 55%; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .cardf.s svg { width: 70%; }
 .cardf .cnt { position: absolute; right: -7px; top: -7px; min-width: 19px; height: 19px; padding: 0 4px; border-radius: 10px; background: var(--gold); color: var(--night); font-size: 11px; display: grid; place-items: center; }
-.cardf .x2 { position: absolute; left: 2px; bottom: 1px; font: 800 9px Inter; font-style: normal; color: var(--ink); }
+.cardf .x2 { position: absolute; left: 4px; top: 3px; font: 800 9px Inter; font-style: normal; color: var(--ink); }
 .cardf .ltr { position: absolute; right: 3px; bottom: 1px; font: 800 9px Inter; font-style: normal; color: var(--ink); }
 
 /* ------------------------------------------------ game screen */
@@ -296,7 +296,7 @@ details summary { cursor: pointer; font-weight: 600; }
 .pm { min-height: 30px; padding: 0 10px; font-size: 12px; }
 
 /* dark map (Haunted Hollow) */
-#game.dark { --bg: #1b1630; --panel: #241d3d; --line: #3d3460; --ink: #efe9ff; --mute: #a9a0c8; --hi: #3b2f14; --card: #2d2550; --accent: #b48cff; color-scheme: dark; }
+#game.dark { --bg: #1b1630; --panel: #241d3d; --line: #3d3460; --ink: #efe9ff; --mute: #a9a0c8; --hi: #3b2f14; --card: #2d2550; --accent: #b48cff; color-scheme: dark; color: var(--ink); background: var(--bg); }
 #game.dark .hint { background: rgba(36, 29, 61, .92); }
 #game.dark .tk.done { background: #1f3a2c; border-color: #2d6a4b; }
 #game.dark #waiting, #game.dark #empty { background: rgba(27, 22, 48, .9); }
@@ -402,3 +402,17 @@ svg.board .hlr { fill: none; stroke: #fff; stroke-width: 3.5; transform-box: fil
 @keyframes hl-dash { to { stroke-dashoffset: -28; } }
 @media (prefers-reduced-motion: reduce) { svg.board .hll, svg.board .hlp, svg.board .hlr, svg.board .hlu { animation: none; } }
 .cardf.light { border-color: #cfc7b6; } .cardf.light::before { border-color: rgba(0, 0, 0, .12); }
+/* 3D boats on ship routes: splash on landing, then a gentle bob */
+.cars3d .shd.hull { border-radius: 40% 60% 60% 40% / 50%; background: rgba(10, 40, 70, .38); }
+.cars3d .splash { position: absolute; display: block; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .95); box-shadow: 0 0 0 1.5px rgba(120, 190, 240, .7); opacity: 0; }
+.cars3d .fresh .splash { animation: ih-splash .8s ease-out calc(var(--dl) + .36s) both; }
+.cars3d .rt3:not(.fresh) .boat .box { animation: ih-bob 3.2s ease-in-out var(--bob) infinite; }
+.cars3d .fresh .boat .box { animation-name: ih-sink; }
+@keyframes ih-splash { 0% { transform: translateZ(.5px) scale(.4); opacity: 0; } 10% { opacity: 1; } 100% { transform: translateZ(.5px) scale(3); opacity: 0; } }
+@keyframes ih-sink { 0% { transform: translateZ(110px) rotateZ(-16deg) rotateX(0); } 50% { transform: translateZ(-2.5px) rotateZ(0) rotateX(6deg); } 64% { transform: translateZ(3px) rotateX(-5deg); } 78% { transform: translateZ(-1px) rotateX(3deg); } 90% { transform: translateZ(.6px) rotateX(-1deg); } 100% { transform: translateZ(0); } }
+@keyframes ih-bob { 0%, 100% { transform: translateZ(0) rotateX(0); } 50% { transform: translateZ(.8px) rotateX(3deg); } }
+@media (prefers-reduced-motion: reduce) { .cars3d .fresh .splash, .cars3d .rt3 .boat .box { animation: none; } }
+/* Ship cards: same plain colour, with a white wave band along the bottom so they read apart from train cards */
+.cardf .wave { position: absolute; left: 3px; right: 3px; bottom: 4px; height: 22%; border-radius: 0 0 3px 3px; background: radial-gradient(circle at 50% 0, transparent 38%, rgba(255, 255, 255, .92) 40%) 0 0 / 8px 100% repeat-x; opacity: .9; pointer-events: none; }
+.cardf.s .wave { left: 1px; right: 1px; bottom: 1px; background-size: 5px 100%; }
+.cardf.light .wave { background-image: radial-gradient(circle at 50% 0, transparent 38%, rgba(46, 111, 224, .85) 40%); }
