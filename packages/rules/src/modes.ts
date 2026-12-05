@@ -19,11 +19,13 @@ export interface Rules {
   fixedSplit: boolean;
   /** Kids modes: highlight routes that help your tickets. Client-side help only. */
   helper: boolean;
+  /** House rule: when drawing tickets during the game you may return all of them (the standard rule keeps at least 1). */
+  returnAll: boolean;
 }
 
 export interface TableSettings extends Rules { name: string; players: number; ranked: boolean }
 
-export const RULE_KEYS = ['mode', 'map', 'trains', 'stations', 'harbors', 'longest', 'doubles', 'fixedSplit', 'helper'] as const satisfies readonly (keyof Rules)[];
+export const RULE_KEYS = ['mode', 'map', 'trains', 'stations', 'harbors', 'longest', 'doubles', 'fixedSplit', 'helper', 'returnAll'] as const satisfies readonly (keyof Rules)[];
 
 export interface ModeDef {
   id: ModeId;
@@ -44,7 +46,7 @@ export interface ModeDef {
   defaults: Rules;
 }
 
-const base: Omit<Rules, 'mode' | 'map'> = { trains: 45, stations: 0, harbors: 0, longest: true, doubles: 'auto', fixedSplit: false, helper: false };
+const base: Omit<Rules, 'mode' | 'map'> = { trains: 45, stations: 0, harbors: 0, longest: true, doubles: 'auto', fixedSplit: false, helper: false, returnAll: false };
 
 export const MODES: Record<ModeId, ModeDef> = {
   classic: {
@@ -109,6 +111,7 @@ export function sanitizeRules(input: any): Rules {
     doubles: i.doubles === 'always' ? 'always' : i.doubles === 'auto' ? 'auto' : d.doubles,
     fixedSplit: mode === 'anchor' ? bool(i.fixedSplit, d.fixedSplit) : false,
     helper: M.kids ? bool(i.helper, d.helper) : false,
+    returnAll: M.kids ? false : bool(i.returnAll, d.returnAll),
   };
 }
 
@@ -135,7 +138,7 @@ export function rulesSummary(r: Rules): string[] {
     out.push(r.mode === 'junior' ? 'First link from a West Coast city to an East Coast city earns a bonus ticket.' : 'First link from a forest place to the seaside earns a bonus ticket. Town Square to Gloom Manor or the Old Graveyard gives 2 extra cards.');
     out.push(`${r.trains} trains each. If someone places their last train, most finished tickets wins.`);
   } else {
-    out.push(`Start with ${M.deal.long ? '1 long ticket and ' : ''}${M.deal.n} tickets and keep at least ${M.deal.keep}. Drawing tickets later shows ${M.draw.n}, keep at least ${M.draw.keep}.`);
+    out.push(`Start with ${M.deal.long ? '1 long ticket and ' : ''}${M.deal.n} tickets and keep at least ${M.deal.keep}. Drawing tickets later shows ${M.draw.n}, ${r.returnAll ? 'and you may keep any or none' : `keep at least ${M.draw.keep}`}.`);
     if (r.mode === 'anchor') {
       out.push(r.fixedSplit ? 'Everyone plays 20 trains and 40 ships.' : 'Everyone secretly splits 60 pieces between trains (10–25) and ships, then reveals.');
       out.push('Train routes need train cards, ship routes need ship cards (a double ship covers 2 spaces). Twin-track routes take 2 matching cards per space.');

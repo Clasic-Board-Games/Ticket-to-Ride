@@ -84,6 +84,23 @@ describe('full bot games', () => {
   });
 });
 
+describe('ticket draws', () => {
+  it('keeps at least 1 by default, and none with the return-all house rule', () => {
+    const s = toFirstTurn(game('classic'));
+    s.cur = 0; s.phase = { k: 'turn', drawn: 0 };
+    expect(apply(s, 0, { t: 'tickets' }).ok).toBe(true);
+    expect(apply(s, 0, { t: 'keep', idx: [] }).ok).toBe(false);
+    const h = toFirstTurn(game('classic', 3, { returnAll: true }));
+    h.cur = 0; h.phase = { k: 'turn', drawn: 0 };
+    const before = h.players[0].tickets.length;
+    expect(apply(h, 0, { t: 'tickets' }).ok).toBe(true);
+    expect(apply(h, 0, { t: 'keep', idx: [] }).ok).toBe(true);
+    expect(h.players[0].tickets.length).toBe(before);
+    expect(h.cur).toBe(1);
+    expect(ladderFor(h.rules)).toBe(null);
+  });
+});
+
 describe('claiming', () => {
   it('pays with the route colour first, then Engines', () => {
     const s = toFirstTurn(game('classic'));

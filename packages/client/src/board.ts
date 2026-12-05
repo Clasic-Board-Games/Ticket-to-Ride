@@ -1,9 +1,19 @@
-import { MAPS, kindOf, type MapData, type MapId, type Rules } from '@iron/rules';
+import { MAPS, MODES, ROUTE_POINTS, kindOf, type MapData, type MapId, type Rules } from '@iron/rules';
 import { CARD } from './cards.js';
 import { ART } from './maps/art.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const FILLS = ['#efe6cf', '#e4dcc2', '#f3ead8', '#ddd3b8', '#e9e1cb'];
+/** Board tilt in 3D view, in degrees. */
+const TILT = 48;
+const COS = Math.cos((TILT * Math.PI) / 180);
+const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const shade = (hex: string, k: number) => {
+  const n = parseInt(hex.replace('#', '').slice(0, 6), 16);
+  if (Number.isNaN(n)) return hex;
+  const f = (c: number) => Math.max(0, Math.min(255, Math.round(c * k)));
+  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+};
 
 export interface BoardState {
   rules: Rules;
@@ -24,9 +34,18 @@ export interface BoardState {
 /**
  * The map: an SVG with land, routes and cities, plus pan (drag), zoom (wheel, pinch, buttons) and taps.
  * Static art is drawn once per map; routes and markers are redrawn on every update.
+ * In 3D view the map lies tilted on a table and claimed routes become 3D train cars that drop in when placed.
  */
 export class Board {
   svg: SVGSVGElement;
+  /** Tilted 3D view with 3D train pieces. */
+  is3d = true;
+  private plane: HTMLDivElement;
+  private carsL: HTMLDivElement;
+  private carEls = new Map<number, HTMLElement>();
+  private carKey = '';
+  private prevClaimed: (number | null)[] | null = null;
+  private flyT = 0;
   private vp: SVGGElement;
   private routesG: SVGGElement;
   private citiesG: SVGGElement;
@@ -47,7 +66,13 @@ export class Board {
     this.routesG = document.createElementNS(NS, 'g');
     this.citiesG = document.createElementNS(NS, 'g');
     this.svg.append(this.vp);
-    host.append(this.svg);
+    this.plane = document.createElement('div');
+    this.plane.className = 'plane';
+    this.carsL = document.createElement('div');
+    this.carsL.className = 'cars3d';
+    this.plane.append(this.svg, this.carsL);
+    host.append(this.plane);
+    host.classList.toggle('b3d', this.is3d);
     this.wire();
     new ResizeObserver(() => this.fit()).observe(host);
   }
@@ -65,6 +90,13 @@ export class Board {
     if (art.title && !art.decor) bg += `<text x="24" y="${m.H - 18}" class="mtitle">${art.title}</text>`;
     this.vp.innerHTML = `<g class="art">${bg}</g>`;
     this.vp.append(this.routesG, this.citiesG);
+    this.svg.setAttribute('viewBox', `0 0 ${m.W} ${m.H}`);
+    this.svg.setAttribute('width', String(m.W));
+    this.svg.setAttribute('height', String(m.H));
+    this.plane.style.width = `${m.W}px`;
+    this.plane.style.height = `${m.H}px`;
+    this.clearCars();
+    this.prevClaimed = null;
     this.fit();
   }
 
@@ -72,9 +104,27 @@ export class Board {
     if (!this.map) return;
     const w = this.host.clientWidth, h = this.host.clientHeight - this.padBottom;
     if (!w || !h) return;
-    const s = Math.min(w / (this.map.W + 10), h / (this.map.H + 10));
+    const s = this.fitScale();
     this.view = { s, tx: (w - this.map.W * s) / 2, ty: (h - this.map.H * s) / 2 };
     this.apply();
+  }
+
+  /** Switch between the flat map and the tilted 3D table. */
+  set3d(on: boolean) {
+    if (on === this.is3d) return;
+    this.is3d = on;
+    this.host.classList.toggle('b3d', on);
+    this.clearCars();
+    this.last && this.update(this.last);
+    this.fit();
+  }
+
+  private fitScale() {
+    if (!this.map) return 1;
+    const w = this.host.clientWidth, h = this.host.clientHeight - this.padBottom;
+    return this.is3d
+      ? Math.min(w / (this.map.W + 10), h / ((this.map.H + 10) * COS)) * 0.92
+      : Math.min(w / (this.map.W + 10), h / (this.map.H + 10));
   }
 
   zoom(f: number, cx = this.host.clientWidth / 2, cy = (this.host.clientHeight - this.padBottom) / 2) {
@@ -91,14 +141,32 @@ export class Board {
   }
 
   private minScale() {
-    if (!this.map) return 1;
-    return Math.min(this.host.clientWidth / (this.map.W + 10), (this.host.clientHeight - this.padBottom) / (this.map.H + 10)) * 0.9;
+    return this.fitScale() * 0.9;
   }
 
   private apply() {
     const v = this.view;
-    this.vp.setAttribute('transform', `translate(${v.tx.toFixed(1)} ${v.ty.toFixed(1)}) scale(${v.s.toFixed(4)})`);
+    if (this.is3d) {
+      const w = this.host.clientWidth, h = this.host.clientHeight - this.padBottom;
+      const fx = (w / 2 - v.tx) / v.s, fy = (h / 2 - v.ty) / v.s, s = v.s.toFixed(4);
+      this.plane.style.transform = `translate(${(w / 2).toFixed(1)}px,${(h / 2).toFixed(1)}px) scale3d(${s},${s},${s}) rotateX(${TILT}deg) translate(${(-fx).toFixed(1)}px,${(-fy).toFixed(1)}px)`;
+    } else {
+      this.plane.style.transform = `translate(${v.tx.toFixed(1)}px,${v.ty.toFixed(1)}px) scale(${v.s.toFixed(4)})`;
+    }
     this.svg.classList.toggle('zoomed', v.s > this.minScale() * 1.6);
+  }
+
+  /** Glide the camera so a map point is centred (used when a route is placed). */
+  private flyTo(x: number, y: number) {
+    if (this.ptrs.size || reduceMotion()) return;
+    // Only move when the route is near the edge or off screen, so the board doesn't jump around every turn.
+    const v = this.view, w = this.host.clientWidth, h = this.host.clientHeight - this.padBottom;
+    const sx = v.tx + x * v.s, sy = h / 2 + (v.ty + y * v.s - h / 2) * (this.is3d ? COS : 1);
+    if (sx > w * 0.15 && sx < w * 0.85 && sy > h * 0.15 && sy < h * 0.85) return;
+    clearTimeout(this.flyT);
+    this.plane.classList.add('fly');
+    this.focus(x, y);
+    this.flyT = window.setTimeout(() => this.plane.classList.remove('fly'), 900);
   }
 
   private wire() {
@@ -119,7 +187,7 @@ export class Board {
       const dx = e.clientX - p.x, dy = e.clientY - p.y;
       if (this.ptrs.size === 1) {
         this.moved += Math.abs(dx) + Math.abs(dy);
-        if (this.moved > 6) { el.setPointerCapture?.(e.pointerId); this.view.tx += dx; this.view.ty += dy; this.apply(); }
+        if (this.moved > 6) { el.setPointerCapture?.(e.pointerId); this.plane.classList.remove('fly'); this.view.tx += dx; this.view.ty += this.is3d ? dy / COS : dy; this.apply(); }
       }
       p.x = e.clientX; p.y = e.clientY;
       if (this.ptrs.size === 2 && this.pinch) {
@@ -142,9 +210,12 @@ export class Board {
     });
   }
 
+  private last: BoardState | null = null;
+
   update(st: BoardState) {
     const m = this.map;
     if (!m) return;
+    this.last = st;
     const art = ART[m.id], dark = art.theme === 'dark';
     const edge = dark ? '#efe9ff' : '#14161b';
     const R = m.cities.length > 60 ? 4.5 : m.cities.length > 30 ? 5.5 : 7;
@@ -163,6 +234,7 @@ export class Board {
       for (let k = 0; k < e.len; k++) {
         const cx = k * seg + 0.8, w = seg - 1.6;
         const gold = kind === 'ferry' && owner === null && k < e.locos;
+        if (owner !== null && this.is3d && kind !== 'ship') continue;
         if (kind === 'ship') cars += `<ellipse cx="${(cx + w / 2).toFixed(1)}" cy="0" rx="${(w / 2).toFixed(1)}" ry="${(carH / 2).toFixed(1)}" fill="${fill}" stroke="${edge}" stroke-width="1"/>`;
         else cars += `<rect x="${cx.toFixed(1)}" y="${(-carH / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${carH}" rx="1.2" fill="${gold ? '#e8a91c' : fill}" stroke="${edge}" stroke-width="${kind === 'tunnel' ? 1.2 : 0.9}"${kind === 'tunnel' ? ' stroke-dasharray="2 1.4"' : ''}/>`;
         if (owner !== null) cars += kind === 'ship'
@@ -192,6 +264,74 @@ export class Board {
         + `<circle data-c="${i}" cx="${c.x}" cy="${c.y}" r="${pick ? 15 : R + 4}" fill="transparent"><title>${c.name}</title></circle></g>`;
     });
     this.citiesG.innerHTML = cs;
+    this.updateCars(st, R, carH);
+  }
+
+  private clearCars() {
+    this.carsL.innerHTML = '';
+    this.carEls.clear();
+    this.carKey = '';
+  }
+
+  /**
+   * 3D train cars for claimed routes. Elements are kept between updates so a car's drop animation
+   * plays once, when its route is first claimed (not on page load or later redraws).
+   */
+  private updateCars(st: BoardState, R: number, carH: number) {
+    const m = this.map!, prev = this.prevClaimed;
+    this.prevClaimed = st.claimed.slice();
+    if (!this.is3d) return;
+    const key = `${m.id}|${st.colors.join(',')}`;
+    if (key !== this.carKey) { this.clearCars(); this.carKey = key; }
+    const motion = !reduceMotion();
+    let flew = false;
+    for (const [i, el] of this.carEls) if (st.claimed[i] === null || st.claimed[i] === undefined) { el.remove(); this.carEls.delete(i); }
+    m.routes.forEach((e, i) => {
+      const owner = st.claimed[i];
+      if (owner === null || this.carEls.has(i) || kindOf(st.rules, e) === 'ship') return;
+      const fresh = motion && !!prev && (prev[i] === null || prev[i] === undefined);
+      const A = m.cities[e.a], B = m.cities[e.b];
+      const dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+      const off = e.twin >= 0 ? (i < e.twin ? -1 : 1) * (carH * 0.55) : 0, inset = R + 1.5;
+      const x1 = A.x - uy * off + ux * inset, y1 = A.y + ux * off + uy * inset;
+      const len = L - 2 * inset, seg = len / e.len, ang = (Math.atan2(dy, dx) * 180) / Math.PI;
+      const col = st.colors[owner] ?? '#888', side = shade(col, 0.72), end = shade(col, 0.55), roof = shade(col, 1.15);
+      const cl = Math.max(3, seg - 1.6), D = carH * 0.92, H = carH * 0.72;
+      const face = (w: number, h: number, xf: string, bg: string) =>
+        `<i style="left:${(-w / 2).toFixed(2)}px;top:${(-h / 2).toFixed(2)}px;width:${w.toFixed(2)}px;height:${h.toFixed(2)}px;transform:${xf};background:${bg}"></i>`;
+      let html = '';
+      for (let k = 0; k < e.len; k++) {
+        const t = (k + 0.5) * seg, x = x1 + ux * t, y = y1 + uy * t, dl = (k * 0.11).toFixed(2);
+        html += `<div class="car" style="left:${x.toFixed(2)}px;top:${y.toFixed(2)}px;transform:rotate(${ang.toFixed(2)}deg);--dl:${dl}s">`
+          + (fresh ? `<b class="dust" style="left:${(-cl / 2 - 2).toFixed(2)}px;top:${(-D / 2 - 2).toFixed(2)}px;width:${(cl + 4).toFixed(2)}px;height:${(D + 4).toFixed(2)}px"></b>` : '')
+          + `<b class="shd" style="left:${(-cl / 2 - 0.6).toFixed(2)}px;top:${(-D / 2 + 0.6).toFixed(2)}px;width:${(cl + 1.6).toFixed(2)}px;height:${(D + 1.4).toFixed(2)}px"></b>`
+          + `<div class="box">`
+          + face(cl, D, `translateZ(${H}px)`, `linear-gradient(180deg,${roof} 0%,${col} 45%)`)
+          + face(cl, H, `translateZ(${H / 2}px) rotateX(90deg) translateZ(${D / 2}px)`, `linear-gradient(180deg,#14161b 0 22%,${side} 22%)`)
+          + face(cl, H, `translateZ(${H / 2}px) rotateX(-90deg) translateZ(${D / 2}px)`, `linear-gradient(0deg,#14161b 0 22%,${side} 22%)`)
+          + face(H, D, `translateZ(${H / 2}px) rotateY(90deg) translateZ(${cl / 2}px)`, end)
+          + face(H, D, `translateZ(${H / 2}px) rotateY(-90deg) translateZ(${cl / 2}px)`, end)
+          + `</div></div>`;
+      }
+      const g = document.createElement('div');
+      g.className = fresh ? 'rt3 fresh' : 'rt3';
+      g.innerHTML = html;
+      this.carsL.append(g);
+      this.carEls.set(i, g);
+      if (fresh) {
+        const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, pts = ROUTE_POINTS[e.len];
+        if (!MODES[st.rules.mode].kids && pts) {
+          const f = document.createElement('div');
+          f.className = 'pop3';
+          f.style.cssText = `left:${mx.toFixed(1)}px;top:${my.toFixed(1)}px;--dl:${(e.len * 0.11 + 0.45).toFixed(2)}s`;
+          f.innerHTML = `<b style="color:${col}">+${pts}</b>`;
+          this.carsL.append(f);
+          window.setTimeout(() => f.remove(), 2600 + e.len * 110);
+        }
+        window.setTimeout(() => g.classList.remove('fresh'), 1600 + e.len * 110);
+        if (!flew) { flew = true; this.flyTo(mx, my); }
+      }
+    });
   }
 
   routeCenter(i: number) {

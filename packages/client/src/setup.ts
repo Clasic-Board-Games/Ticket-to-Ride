@@ -32,6 +32,7 @@ function render() {
   }
   if (!M.kids && S.mode !== 'anchor') f.push(`<label class="chk"><input type="checkbox" data-k="longest" ${S.longest ? 'checked' : ''}> Longest line bonus (+10)</label>`);
   f.push(`<label class="chk"><input type="checkbox" data-k="doubles" ${S.doubles === 'always' ? 'checked' : ''}> Both tracks of double routes open with any number of players</label>`);
+  if (!M.kids) f.push(`<label class="chk"><input type="checkbox" data-k="returnAll" ${S.returnAll ? 'checked' : ''}> House rule: new tickets drawn mid-game can all be returned (keep none)</label>`);
   if (M.kids) f.push(`<label class="chk"><input type="checkbox" data-k="helper" ${S.helper ? 'checked' : ''}> Helper hints for young players</label>`);
   f.push(`<label class="field"><span>Table name</span><input data-k="name" maxlength="40" value="${esc(S.name)}" placeholder="${esc(M.label)} table"></label>`);
   f.push(`<label class="chk"><input type="checkbox" id="setRanked" ${wantRanked ? 'checked' : ''}> Ranked (only with the standard ${esc(M.label)} rules)</label>`);

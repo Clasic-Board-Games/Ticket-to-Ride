@@ -130,7 +130,11 @@ function render() {
   void syncVoice();
   const v = T.view;
   if (!v) { $('#sheet').hidden = true; return; }
-  if (!board) board = new Board($('#mapHost'), onRoute, onCity);
+  if (!board) {
+    board = new Board($('#mapHost'), onRoute, onCity);
+    board.set3d(localStorage.getItem('ih-3d') !== '0');
+    viewLabel();
+  }
   board.setMap(v.rules.map);
   document.body.classList.toggle('kids', kids(v));
   $('#game').classList.toggle('dark', v.rules.map === 'haunted');
@@ -145,6 +149,13 @@ function render() {
   renderSheet(v);
   renderLog(v);
   if (v.phase.k === 'over' && result) showResult();
+}
+
+function viewLabel() {
+  const b = document.getElementById('viewBtn');
+  if (!b || !board) return;
+  b.textContent = board.is3d ? '2D' : '3D';
+  b.setAttribute('aria-label', board.is3d ? 'Switch to the flat map' : 'Switch to the 3D table');
 }
 
 function renderBoard(v: GameView) {
@@ -282,9 +293,9 @@ function offerSheet(v: GameView) {
   const me = v.you!, key = JSON.stringify(me.offer!.map(t => t.c));
   if (ui.offerKey !== key) { ui.offerKey = key; ui.keep = new Set(me.offer!.map((_, i) => i)); }
   const n = ui.keep.size, min = me.minKeep;
-  return `<h3>${(v.phase as any).setup ? 'Your starting tickets' : 'New tickets'}</h3><p class="note">Keep at least ${min}. Finished tickets score their points; unfinished ones lose them at the end.</p>
+  return `<h3>${(v.phase as any).setup ? 'Your starting tickets' : 'New tickets'}</h3><p class="note">${min ? `Keep at least ${min}.` : 'Keep any or none. Returned tickets go under the pile.'} Finished tickets score their points; unfinished ones lose them at the end.</p>
     ${me.offer!.map((t, i) => `<button class="tk${ui.keep.has(i) ? ' on' : ''}" data-keep="${i}" aria-pressed="${ui.keep.has(i)}"><span><b>${esc(ticketName(v, t.c))}</b>${t.kind === 'long' ? '<i class="badge">LONG</i>' : t.kind === 'tour' ? '<i class="badge">TOUR</i>' : ''}<small>${ui.keep.has(i) ? 'Keeping' : 'Tap to keep'}</small></span><b class="pts">${kids(v) ? '' : t.pts}</b></button>`).join('')}
-    <div class="sheetbtns"><button class="pri" data-sh="keep" ${n >= min ? '' : 'disabled'}>Keep ${n}</button></div>`;
+    <div class="sheetbtns"><button class="pri" data-sh="keep" ${n >= min ? '' : 'disabled'}>${n ? `Keep ${n}` : 'Return all'}</button></div>`;
 }
 
 function tunnelSheet(v: GameView) {
@@ -516,6 +527,7 @@ export function initTable() {
   $('#mapWrap').addEventListener('click', e => {
     const z = (e.target as HTMLElement).closest<HTMLElement>('[data-z]');
     if (!z || !board) return;
+    if (z.dataset.z === '3d') { board.set3d(!board.is3d); localStorage.setItem('ih-3d', board.is3d ? '1' : '0'); viewLabel(); return; }
     if (z.dataset.z === 'in') board.zoom(1.4); else if (z.dataset.z === 'out') board.zoom(1 / 1.4); else board.fit();
   });
   $('#handTabs').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-tab]'); if (b) { ui.tab = b.dataset.tab as 'train' | 'ship'; render(); } });
