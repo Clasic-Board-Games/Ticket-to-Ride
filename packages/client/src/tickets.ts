@@ -36,6 +36,8 @@ export interface TicketCardOpts {
   /** Extra attributes for the root element (data-keep etc.). */
   attrs?: string;
   tag?: 'button' | 'div';
+  /** Deal-in animation, staggered by this index. */
+  deal?: number;
 }
 
 /** A route ticket drawn as a card: a mini map with the route marked, the city names and the points. */
@@ -61,8 +63,9 @@ export function ticketCard(o: TicketCardOpts) {
   const labels = pts.map((c, i) => (i === 0 || i === pts.length - 1)
     ? `<text x="${c.x}" y="${(c.y - 34 * s).toFixed(1)}" font-size="${(50 * s).toFixed(1)}" class="mml">${esc(o.names[i])}</text>` : '').join('');
   const tag = o.tag ?? 'div';
-  const cls = `tcard ${o.state}${o.kind === 'long' ? ' long' : ''}`;
-  return `<${tag} class="${cls}" ${o.attrs ?? ''}>`
+  const cls = `tcard ${o.state}${o.kind === 'long' ? ' long' : ''}${o.deal !== undefined ? ' deal' : ''}`;
+  const st = o.deal !== undefined ? ` style="animation-delay:${(o.deal * 0.14).toFixed(2)}s"` : '';
+  return `<${tag} class="${cls}"${st} ${o.attrs ?? ''}>`
     + `<svg class="mm" viewBox="${x0.toFixed(1)} ${y0.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}" aria-hidden="true"><use href="#${sid}" width="${m.W}" height="${m.H}"/>${dots}${line}${ends}${labels}</svg>`
     + (o.pts ? `<b class="tpts">${o.pts}</b>` : '')
     + (o.kind === 'long' ? '<i class="tbadge">LONG</i>' : o.kind === 'tour' ? '<i class="tbadge">TOUR</i>' : '')

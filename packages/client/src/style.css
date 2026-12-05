@@ -115,10 +115,18 @@ table.res td small { color: var(--mute); }
 .loginmark { align-self: center; }
 
 /* ------------------------------------------------ cards */
-.cardf { position: relative; flex: none; display: inline-grid; place-items: center; border-radius: 7px; background: var(--bg); border: 2px solid var(--cream); color: var(--ink); }
+.cardf { position: relative; flex: none; display: inline-grid; place-items: center; border-radius: 7px; background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 60%), var(--bg); border: 2px solid #fbf6ea; color: var(--ink); box-shadow: 0 1px 0 rgba(0, 0, 0, .35), 0 3px 6px rgba(0, 0, 0, .28); transform-style: preserve-3d; }
+.cardf::before { content: ''; position: absolute; inset: 2px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, .45); pointer-events: none; }
+.cardf::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(115deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, .38) 45%, rgba(255, 255, 255, 0) 60%); background-size: 250% 100%; background-position: 100% 0; transition: background-position .5s; }
+.cardf.s::before { display: none; }
+.cardf .cn { position: absolute; font: 800 8px/1 Inter, sans-serif; font-style: normal; color: var(--ink); opacity: .9; }
+.cardf .cn.tl { left: 4px; top: 3px; }
+.cardf .cn.br { right: 4px; bottom: 3px; transform: rotate(180deg); }
+.cardf.wild::before { border-color: rgba(255, 255, 255, .8); }
 .cardf.s { width: 20px; height: 26px; border-radius: 4px; border-width: 1.5px; }
 .cardf.m { width: 38px; height: 48px; }
-.cardf.l { width: 100%; height: 100%; border: 0; border-radius: 6px; }
+.cardf.l { width: 100%; height: 100%; border-radius: 8px; }
+.cardf.l .cn { font-size: 10px; }
 .cardf svg { width: 55%; height: 55%; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .cardf.s svg { width: 70%; }
 .cardf .cnt { position: absolute; right: -7px; top: -7px; min-width: 19px; height: 19px; padding: 0 4px; border-radius: 10px; background: var(--gold); color: var(--night); font-size: 11px; display: grid; place-items: center; }
@@ -198,15 +206,24 @@ svg.board .pickr { fill: rgba(232, 169, 28, .25); stroke: var(--gold); stroke-wi
 #handTabs button.on { background: var(--gold); color: var(--night); }
 .hlbl { font-size: 10px; font-weight: 700; color: #a3a6ad; letter-spacing: 1px; line-height: 1.2; width: 42px; display: flex; flex-direction: column; }
 .hlbl b { color: var(--cream); font-size: 15px; }
-#hand { display: flex; gap: 9px; overflow-x: auto; padding-top: 8px; scrollbar-width: none; align-items: center; }
+#hand { display: flex; gap: 9px; overflow-x: auto; padding-top: 8px; scrollbar-width: none; align-items: center; perspective: 500px; }
+#hand .cardf { transition: transform .18s ease-out; }
+#hand .cardf:hover { transform: translateY(-5px) rotateZ(-3deg); }
 #hand .note { color: #a3a6ad; }
 
 #side { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 8px 8px; background: var(--panel); border-left: 1px solid var(--line); min-height: 0; overflow-y: auto; scrollbar-width: none; padding-right: max(10px, env(safe-area-inset-right)); }
 .mkrow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.mk { position: relative; height: 42px; min-height: 0; padding: 0; border-radius: 8px; border: 2px solid var(--night); background: var(--night); overflow: visible; }
+.mk { position: relative; height: 42px; min-height: 0; padding: 0; border-radius: 8px; border: 0; background: transparent; overflow: visible; perspective: 420px; }
+.mk:not(:disabled):hover .cardf, .mk:not(:disabled):focus-visible .cardf { transform: translateY(-3px) rotateX(14deg) rotateY(-8deg); box-shadow: 0 6px 0 rgba(0, 0, 0, .18), 0 12px 18px rgba(0, 0, 0, .3); }
+.mk:not(:disabled):hover .cardf::after, #hand .cardf:hover::after { background-position: 0 0; }
+.mk:not(:disabled):active .cardf { transform: translateY(1px) scale(.97); }
+.mk .cardf { transition: transform .18s ease-out, box-shadow .18s; }
 .mk:disabled { opacity: .55; }
 .mk.deck { color: var(--gold); font: 900 12px/1 var(--disp); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.mk.deck .cback { position: absolute; inset: 0; border-radius: 8px; border: 2px solid #fbf6ea; background: radial-gradient(circle at 50% 50%, rgba(232, 169, 28, .35) 0 18%, transparent 19% 26%, rgba(232, 169, 28, .25) 27% 29%, transparent 30%), repeating-linear-gradient(45deg, #14161b 0 5px, #23262d 5px 10px); box-shadow: 2px 2px 0 #0b0c0f, 3px 3px 0 #fbf6ea, 5px 5px 0 #0b0c0f, 0 8px 14px rgba(0, 0, 0, .35); transition: transform .18s; }
+.mk.deck b, .mk.deck small { position: relative; text-shadow: 0 1px 2px #000; }
 .mk.deck small { color: var(--cream); font-size: 11px; }
+.mk.deck:not(:disabled):hover .cback { transform: translate(-2px, -3px) rotate(-2deg); }
 .lbl.sub { margin-top: 2px; }
 .draw2 { height: 96px; border-radius: 14px; border: 2px solid var(--night); background: var(--night); color: var(--gold); font: 900 24px/1.05 var(--disp); display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .draw2 small { color: var(--cream); font: 600 12px Inter; }
@@ -319,3 +336,25 @@ body:not(.lay-desktop) #leaveBtn, #leaveBtn { min-height: 36px; }
   #actions button { flex: 1; min-width: 46%; }
   .sheet { top: auto; left: 0; width: auto; max-height: 72%; border-radius: 20px 20px 0 0; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
 }
+
+/* Card animations: face-up cards flip over, drawn cards are dealt into the hand, ticket cards deal in. */
+.cardf.flip { animation: card-flip .6s cubic-bezier(.3, .7, .3, 1) both; }
+.cardf.flip > * { animation: card-face .6s steps(1, end) both; animation-delay: inherit; }
+.cardf.flip::before { animation: none; }
+.cardf.deal { animation: card-deal .55s cubic-bezier(.2, .8, .3, 1.2) both; }
+.cardf.deal .cnt { animation: cnt-pop .5s ease-out both; animation-delay: inherit; }
+.tcard.deal { animation: ticket-deal .7s cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes card-flip {
+  0% { transform: rotateY(180deg) translateY(-6px); background: repeating-linear-gradient(45deg, #14161b 0 5px, #23262d 5px 10px); }
+  49.9% { background: repeating-linear-gradient(45deg, #14161b 0 5px, #23262d 5px 10px); }
+  50% { transform: rotateY(90deg) translateY(-8px); }
+  100% { transform: rotateY(0) translateY(0); }
+}
+@keyframes card-face { 0% { opacity: 0; } 50% { opacity: 1; } }
+@keyframes card-deal { 0% { transform: translate(-40px, -60px) rotateZ(-25deg) rotateY(80deg) scale(.7); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+@keyframes cnt-pop { 0%, 40% { transform: scale(1.6); background: #fff; } 100% { transform: scale(1); } }
+@keyframes ticket-deal { 0% { transform: translateY(-40px) rotateX(70deg) rotateZ(-6deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; opacity: 1; } }
+.tgrid { perspective: 900px; }
+button.tcard:hover { transform: translateY(-3px) rotateX(6deg); }
+button.tcard.offer-on:hover { transform: translateY(-5px) rotateX(6deg); }
+@media (prefers-reduced-motion: reduce) { .cardf.flip, .cardf.flip > *, .cardf.deal, .cardf.deal .cnt, .tcard.deal { animation: none; } }
