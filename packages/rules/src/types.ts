@@ -8,7 +8,7 @@ export type RouteKind = 'train' | 'tunnel' | 'ferry' | 'ship' | 'pair';
 export interface City { name: string; x: number; y: number; tag: string; state?: string }
 export interface Route {
   a: number; b: number; len: number; color: RouteColor; kind: RouteKind;
-  /** Ferry: how many spaces must be paid with Engines. */
+  /** Ferry: how many spaces must be paid with Rainbows. */
   locos: number;
   double: boolean;
   /** The other half of a double route, or -1. */

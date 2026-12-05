@@ -401,3 +401,4 @@ svg.board .hlr { fill: none; stroke: #fff; stroke-width: 3.5; transform-box: fil
 @keyframes hl-ring { 0% { transform: scale(1); opacity: .95; } 100% { transform: scale(2.6); opacity: 0; } }
 @keyframes hl-dash { to { stroke-dashoffset: -28; } }
 @media (prefers-reduced-motion: reduce) { svg.board .hll, svg.board .hlp, svg.board .hlr, svg.board .hlu { animation: none; } }
+.cardf.light { border-color: #cfc7b6; } .cardf.light::before { border-color: rgba(0, 0, 0, .12); }

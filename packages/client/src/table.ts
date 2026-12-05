@@ -206,7 +206,7 @@ function hintText(v: GameView) {
   if (ph.k === 'tickets' && ph.setup) return v.you?.offer ? 'Pick the tickets you want to keep.' : 'Waiting for everyone to pick tickets…';
   if (ui.pick) return ui.pick === 'station' ? 'Tap a city to build a station there.' : 'Tap a port next to one of your routes to build a harbor.';
   if (myTurn()) {
-    if (ph.k === 'turn' && ph.drawn > 0) return 'Draw one more card (not a face-up Engine).';
+    if (ph.k === 'turn' && ph.drawn > 0) return 'Draw one more card (not a face-up Rainbow).';
     return M.kids ? 'Your turn! Tap a route to claim it, or draw 2 cards.' : 'Your turn: tap a route to claim it, draw cards, or draw tickets.';
   }
   const last = v.log[v.log.length - 1];
@@ -263,7 +263,7 @@ function renderHand(v: GameView) {
 function renderSide(v: GameView) {
   const ph = v.phase, M = MODES[v.rules.mode];
   const turn = myTurn(), drawn = ph.k === 'turn' ? ph.drawn : 0;
-  $('#drawText').textContent = !turn ? (T!.spectator ? 'Watching' : 'Wait for your turn') : M.kids ? 'Take 2 from the top' : drawn ? 'Pick 1 more' : 'Pick 2 (an Engine face up counts as 2)';
+  $('#drawText').textContent = !turn ? (T!.spectator ? 'Watching' : 'Wait for your turn') : M.kids ? 'Take 2 from the top' : drawn ? 'Pick 1 more' : 'Pick 2 (a Rainbow face up counts as 2)';
   if (M.kids) {
     put('#market', `<button class="draw2" data-draw="deck" ${turn ? '' : 'disabled'}>DRAW 2<small>from the top · ${v.deck} left</small></button>`);
   } else {
@@ -343,7 +343,7 @@ function tunnelSheet(v: GameView) {
   for (const [c, n] of Object.entries(ph.cards) as [Card, number][]) left[c] -= n;
   const can = ph.color === 'engine' ? left.engine >= ph.extra : left[ph.color] + left.engine >= ph.extra;
   return `<h3>Tunnel: ${esc(routeName(v, ph.route))}</h3><div class="flips">${ph.flips.map(c => cardHtml(c, { size: 'l', help: help() })).join('')}</div>
-    <p>${ph.extra ? `${plural(ph.extra, 'more card')} of ${CARD[ph.color].label}${ph.color === 'engine' ? '' : ' or Engines'} needed.` : 'No extra cost. Dig through!'}</p>
+    <p>${ph.extra ? `${plural(ph.extra, 'more card')} of ${CARD[ph.color].label}${ph.color === 'engine' ? '' : ' or Rainbows'} needed.` : 'No extra cost. Dig through!'}</p>
     ${!can ? '<p class="note">You do not have enough cards, so your cards go back to your hand.</p>' : ''}
     <div class="sheetbtns"><button data-sh="tunnel-no">Take my cards back</button><button class="pri" data-sh="tunnel-yes" ${can ? '' : 'disabled'}>${ph.extra ? `Pay ${ph.extra} more` : 'Build it'}</button></div>`;
 }
@@ -413,11 +413,11 @@ function claimSheet(v: GameView) {
   const owner = v.claimed[r];
   const cars = Array.from({ length: e.len }, (_, k) => `<span class="car ${kind}" style="background:${owner !== null ? colors()[owner] : kind === 'ferry' && k < e.locos ? '#e8a91c' : CARD[e.color].bg}"></span>`).join('');
   const what: Record<string, string> = {
-    train: `Needs ${plural(e.len, 'card')} of ${e.color === 'any' ? 'one colour' : CARD[e.color].label}. Engines count as any colour.`,
-    tunnel: `Tunnel: after you pay, 3 cards flip from the deck. Each ${e.color === 'any' ? 'card matching your colour' : CARD[e.color].label} or Engine costs 1 more.`,
-    ferry: `Ferry: the gold space${e.locos > 1 ? 's need' : ' needs'} an Engine.`,
+    train: `Needs ${plural(e.len, 'card')} of ${e.color === 'any' ? 'one colour' : CARD[e.color].label}. Rainbows count as any colour.`,
+    tunnel: `Tunnel: after you pay, 3 cards flip from the deck. Each ${e.color === 'any' ? 'card matching your colour' : CARD[e.color].label} or Rainbow costs 1 more.`,
+    ferry: `Ferry: the gold space${e.locos > 1 ? 's need' : ' needs'} a Rainbow.`,
     pair: `Twin track: each space needs 2 matching cards (${e.len * 2} in all).`,
-    ship: 'Ship route: pay with ship cards. A double-ship card covers 2 spaces. Engines count as any colour.',
+    ship: 'Ship route: pay with ship cards. A double-ship card covers 2 spaces. Rainbows count as any colour.',
   };
   let payText = '';
   if (pay) {
@@ -450,7 +450,7 @@ function citySheet(v: GameView) {
   });
   if (ui.cityPay && !opts.includes(ui.cityPay as Color)) ui.cityPay = null;
   const pick = ui.cityPay ?? opts[0];
-  return `<h3>Harbor in ${esc(cityName(v, c))}</h3><p class="note">A harbor costs 2 train cards and 2 ship cards of one colour (Engines fill in). It scores 20, 30 or 40 for 1, 2 or 3+ finished tickets touching this port.</p>
+  return `<h3>Harbor in ${esc(cityName(v, c))}</h3><p class="note">A harbor costs 2 train cards and 2 ship cards of one colour (Rainbows fill in). It scores 20, 30 or 40 for 1, 2 or 3+ finished tickets touching this port.</p>
     <div class="opts">${opts.map(col => `<button data-cpay="${col}" class="${col === pick ? 'on' : ''}">${cardHtml(col, { size: 's' })}${CARD[col].label}</button>`).join('') || '<span class="note">You need 2 train and 2 ship cards of one colour.</span>'}</div>
     <div class="sheetbtns"><button data-sh="close">Cancel</button><button class="pri" data-sh="harbor" ${pick ? '' : 'disabled'}>Build harbor</button></div>`;
 }
