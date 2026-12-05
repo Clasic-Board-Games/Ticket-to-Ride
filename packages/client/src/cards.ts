@@ -12,7 +12,7 @@ export const CARD: Record<Card | 'any', CardMeta> = {
   cattle: { bg: '#c43b2e', ink: '#f4efe6', label: 'Cattle', tag: 'K', icon: 'M4 6c1 3 3 4 5 4h6c2 0 4-1 5-4M8 10v5a4 4 0 0 0 8 0v-5M10 15h.01M14 15h.01' },
   mail: { bg: '#2f6fd6', ink: '#f4efe6', label: 'Mail', tag: 'M', icon: 'M3 6h18v12H3zM3 6l9 7 9-7' },
   produce: { bg: '#3a9a4f', ink: '#f4efe6', label: 'Produce', tag: 'P', icon: 'M5 19c0-8 5-13 14-14-1 9-6 14-14 14zM5 19l7-7' },
-  engine: { bg: '#14161b', ink: '#e8a91c', label: 'Engine', tag: 'W', icon: 'M4 17h16M6 17v-6h8v6M14 11V7h4v10M8 11V8M7 20a2 2 0 1 0 0.01 0M17 20a2 2 0 1 0 0.01 0' },
+  engine: { bg: 'linear-gradient(135deg,#c43b2e 0%,#f08a24 20%,#e8b931 40%,#3a9a4f 60%,#2f6fd6 80%,#7d4bb3 100%)', ink: '#ffffff', label: 'Rainbow Engine', tag: 'W', icon: 'M4 17h16M6 17v-6h8v6M14 11V7h4v10M8 11V8M7 20a2 2 0 1 0 0.01 0M17 20a2 2 0 1 0 0.01 0' },
   any: { bg: '#d9d2c3', ink: '#14161b', label: 'Any colour', tag: '?', icon: '' },
 };
 

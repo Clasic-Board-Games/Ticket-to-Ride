@@ -130,7 +130,11 @@ function render() {
   void syncVoice();
   const v = T.view;
   if (!v) { $('#sheet').hidden = true; return; }
-  if (!board) board = new Board($('#mapHost'), onRoute, onCity);
+  if (!board) {
+    board = new Board($('#mapHost'), onRoute, onCity);
+    board.set3d(localStorage.getItem('ih-3d') !== '0');
+    viewLabel();
+  }
   board.setMap(v.rules.map);
   document.body.classList.toggle('kids', kids(v));
   $('#game').classList.toggle('dark', v.rules.map === 'haunted');
@@ -145,6 +149,13 @@ function render() {
   renderSheet(v);
   renderLog(v);
   if (v.phase.k === 'over' && result) showResult();
+}
+
+function viewLabel() {
+  const b = document.getElementById('viewBtn');
+  if (!b || !board) return;
+  b.textContent = board.is3d ? '2D' : '3D';
+  b.setAttribute('aria-label', board.is3d ? 'Switch to the flat map' : 'Switch to the 3D table');
 }
 
 function renderBoard(v: GameView) {
@@ -516,6 +527,7 @@ export function initTable() {
   $('#mapWrap').addEventListener('click', e => {
     const z = (e.target as HTMLElement).closest<HTMLElement>('[data-z]');
     if (!z || !board) return;
+    if (z.dataset.z === '3d') { board.set3d(!board.is3d); localStorage.setItem('ih-3d', board.is3d ? '1' : '0'); viewLabel(); return; }
     if (z.dataset.z === 'in') board.zoom(1.4); else if (z.dataset.z === 'out') board.zoom(1 / 1.4); else board.fit();
   });
   $('#handTabs').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-tab]'); if (b) { ui.tab = b.dataset.tab as 'train' | 'ship'; render(); } });

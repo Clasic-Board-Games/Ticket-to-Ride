@@ -154,7 +154,30 @@ body.playing header { display: none; }
 #mapWrap { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
 #mapHost { position: absolute; inset: 0; touch-action: none; cursor: grab; }
 #mapHost:active { cursor: grabbing; }
-svg.board { width: 100%; height: 100%; display: block; }
+svg.board { display: block; overflow: visible; }
+#mapHost .plane { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+#mapHost .plane.fly { transition: transform .85s cubic-bezier(.2, .8, .2, 1); }
+#mapHost.b3d { perspective: 1300px; perspective-origin: 50% 32%; background: radial-gradient(ellipse at 50% 25%, #4a3f34 0%, #2a241f 55%, #171411 100%) !important; }
+#mapHost.b3d .plane { transform-style: preserve-3d; box-shadow: 0 0 0 8px #5b3e25, 0 0 0 10px #3a2716, 0 40px 70px rgba(0, 0, 0, .55); border-radius: 2px; }
+.cars3d { position: absolute; inset: 0; pointer-events: none; transform-style: preserve-3d; }
+.cars3d .rt3, .cars3d .car, .cars3d .box { transform-style: preserve-3d; }
+.cars3d .rt3 { position: absolute; inset: 0; }
+.cars3d .car { position: absolute; width: 0; height: 0; }
+.cars3d .box { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.cars3d .box i { position: absolute; display: block; box-shadow: inset 0 0 0 .4px rgba(0, 0, 0, .3); }
+.cars3d .shd { position: absolute; display: block; border-radius: 2px; background: rgba(25, 18, 10, .42); filter: blur(1.2px); transform: translateZ(.2px); }
+.cars3d .dust { position: absolute; display: block; border-radius: 50%; border: 1.6px solid rgba(240, 226, 196, .95); opacity: 0; }
+.cars3d .fresh .box { animation: ih-drop .7s cubic-bezier(.3, .7, .4, 1) var(--dl) both; }
+.cars3d .fresh .shd { animation: ih-shd .7s ease-out var(--dl) both; }
+.cars3d .fresh .dust { animation: ih-dust .55s ease-out calc(var(--dl) + .36s) both; }
+.cars3d .pop3 { position: absolute; width: 0; height: 0; transform: rotateX(-48deg) translateY(-10px); }
+.cars3d .pop3 b { position: absolute; left: -40px; bottom: 0; width: 80px; text-align: center; font: 900 22px/1 var(--disp); -webkit-text-stroke: 1px #14161b; text-shadow: 0 2px 0 #14161b; animation: ih-rise 1.6s ease-out var(--dl) both; }
+@keyframes ih-drop { 0% { transform: translateZ(110px) rotateZ(-16deg); } 52% { transform: translateZ(-1px) rotateZ(0); } 66% { transform: translateZ(6px) rotateZ(1deg); } 80% { transform: translateZ(0); } 90% { transform: translateZ(1.5px); } 100% { transform: translateZ(0); } }
+@keyframes ih-shd { 0% { transform: translateZ(.2px) scale(.25); opacity: 0; } 52%, 100% { transform: translateZ(.2px) scale(1); opacity: 1; } }
+@keyframes ih-dust { 0% { transform: translateZ(.5px) scale(.4); opacity: 0; } 8% { opacity: .85; } 100% { transform: translateZ(.5px) scale(2.6); opacity: 0; } }
+@keyframes ih-rise { 0% { transform: translateY(0) scale(.6); opacity: 0; } 15% { transform: translateY(-8px) scale(1.15); opacity: 1; } 70% { opacity: 1; } 100% { transform: translateY(-46px); opacity: 0; } }
+.zoom .v3 { background: var(--gold); color: var(--night); font: 800 14px/1 var(--disp); border: 0; }
+@media (prefers-reduced-motion: reduce) { .cars3d .fresh .box, .cars3d .fresh .shd, .cars3d .fresh .dust, .cars3d .pop3 b { animation: none; } }
 svg.board .lab { font: 700 8px Inter, sans-serif; text-anchor: middle; fill: #14161b; paint-order: stroke; stroke: #f4efe6; stroke-width: 2.4px; stroke-linejoin: round; pointer-events: none; }
 svg.board.zoomed .lab { font-size: 6.5px; }
 svg.board .dot { fill: #f4efe6; stroke: #14161b; stroke-width: 1.6; }
