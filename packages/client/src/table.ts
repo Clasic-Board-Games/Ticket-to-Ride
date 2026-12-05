@@ -4,6 +4,7 @@ import {
   type Card, type Color, type GameView, type Route, type ShipKey,
 } from '@iron/rules';
 import { Board } from './board.js';
+import { ticketCard } from './tickets.js';
 import { CARD, cardHtml } from './cards.js';
 import { forget, net, remember, type ChatLine, type TableInfo } from './net.js';
 import { app, seatColors } from './state.js';
@@ -278,6 +279,7 @@ function renderSheet(v: GameView) {
   else if (ui.city !== null) html = citySheet(v);
   else if (ui.sel !== null) html = claimSheet(v);
   sh.hidden = !html;
+  sh.classList.toggle('wide', html.includes('class="tgrid"'));
   // Only touch the DOM when something changed, so a tap in progress isn't lost to a re-render.
   if (html && sh.dataset.html !== html) { sh.innerHTML = html; sh.dataset.html = html; }
   if (!html) sh.dataset.html = '';
@@ -294,7 +296,11 @@ function offerSheet(v: GameView) {
   if (ui.offerKey !== key) { ui.offerKey = key; ui.keep = new Set(me.offer!.map((_, i) => i)); }
   const n = ui.keep.size, min = me.minKeep;
   return `<h3>${(v.phase as any).setup ? 'Your starting tickets' : 'New tickets'}</h3><p class="note">${min ? `Keep at least ${min}.` : 'Keep any or none. Returned tickets go under the pile.'} Finished tickets score their points; unfinished ones lose them at the end.</p>
-    ${me.offer!.map((t, i) => `<button class="tk${ui.keep.has(i) ? ' on' : ''}" data-keep="${i}" aria-pressed="${ui.keep.has(i)}"><span><b>${esc(ticketName(v, t.c))}</b>${t.kind === 'long' ? '<i class="badge">LONG</i>' : t.kind === 'tour' ? '<i class="badge">TOUR</i>' : ''}<small>${ui.keep.has(i) ? 'Keeping' : 'Tap to keep'}</small></span><b class="pts">${kids(v) ? '' : t.pts}</b></button>`).join('')}
+    <div class="tgrid">${me.offer!.map((t, i) => ticketCard({
+      mapId: v.rules.map, cities: t.c, names: t.c.map(c => cityName(v, c)), pts: kids(v) ? '' : String(t.pts), kind: t.kind,
+      state: ui.keep.has(i) ? 'offer-on' : 'offer-off', note: ui.keep.has(i) ? 'Keeping' : 'Tap to keep', tag: 'button',
+      attrs: `data-keep="${i}" aria-pressed="${ui.keep.has(i)}" aria-label="${esc(ticketName(v, t.c))}${kids(v) ? '' : `, ${t.pts} points`}"`,
+    })).join('')}</div>
     <div class="sheetbtns"><button class="pri" data-sh="keep" ${n >= min ? '' : 'disabled'}>${n ? `Keep ${n}` : 'Return all'}</button></div>`;
 }
 
@@ -314,7 +320,10 @@ function ticketsSheet(v: GameView) {
   if (!me) return `<h3>Table rules</h3><ul>${T!.summary.map(x => `<li>${esc(x)}</li>`).join('')}</ul><div class="sheetbtns"><button data-sh="close">Back to the map</button></div>`;
   const M = MODES[v.rules.mode];
   return `<h3>Your tickets</h3><p class="note">${M.kids ? `Finish ${M.goal} to win. You hold ${M.hold} at a time.` : 'Ringed cities on the map are on your open tickets.'}</p>
-    ${me.tickets.map(t => `<div class="tk ro${t.ok ? ' done' : ''}"><span><b>${esc(ticketName(v, t.c))}</b>${t.kind === 'long' ? '<i class="badge">LONG</i>' : t.kind === 'tour' ? '<i class="badge">TOUR</i>' : ''}<small>${t.ok ? 'Connected ✓' : 'Not connected yet'}</small></span><b class="pts">${M.kids ? '' : (t.ok ? '+' : '−') + t.pts}</b></div>`).join('') || '<p class="note">No tickets yet.</p>'}
+    ${me.tickets.length ? `<div class="tgrid">${me.tickets.map(t => ticketCard({
+      mapId: v.rules.map, cities: t.c, names: t.c.map(c => cityName(v, c)), pts: M.kids ? '' : (t.ok ? '+' : '−') + t.pts, kind: t.kind,
+      state: t.ok ? 'done' : 'open', note: t.ok ? 'Connected' : 'Not connected yet',
+    })).join('')}</div>` : '<p class="note">No tickets yet.</p>'}
     <details><summary>Table rules</summary><ul>${T!.summary.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>
     <div class="sheetbtns"><button data-sh="close">Back to the map</button></div>`;
 }

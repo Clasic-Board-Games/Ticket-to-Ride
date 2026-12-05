@@ -238,6 +238,23 @@ body.talk #talk { display: flex; position: fixed; top: 0; right: 0; bottom: 0; w
 .sheetbtns { display: flex; gap: 8px; margin-top: auto; padding-top: 6px; }
 .sheetbtns button { flex: 1; min-height: 50px; border-radius: 12px; }
 .sheetbtns button.pri { flex: 2; }
+.sheet.wide { width: min(460px, 94vw); }
+.tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.tcard { position: relative; display: flex; flex-direction: column; padding: 0; border-radius: 12px; overflow: hidden; background: #fbf6ea; border: 2px solid #d9cfb8; color: #1b1d22; text-align: left; box-shadow: 0 3px 0 #cfc4aa, 0 6px 14px rgba(0, 0, 0, .12); transition: transform .15s, box-shadow .15s; }
+.tcard::before { content: ''; position: absolute; inset: 4px; border: 1.5px dashed rgba(120, 100, 60, .35); border-radius: 9px; pointer-events: none; z-index: 1; }
+.tcard .mm { display: block; width: 100%; aspect-ratio: 1.6; border-bottom: 1.5px solid #d9cfb8; }
+.tcard .mml { font-family: Inter, sans-serif; font-weight: 800; text-anchor: middle; fill: #14161b; paint-order: stroke; stroke: #fbf6ea; stroke-width: .35em; stroke-linejoin: round; }
+.tcard .tinfo { display: flex; flex-direction: column; gap: 1px; padding: 7px 10px 9px; font-size: 12.5px; line-height: 1.2; }
+.tcard .tinfo small { color: #6b6658; font-weight: 600; font-size: 11px; }
+.tcard .tpts { position: absolute; right: 7px; top: 7px; z-index: 2; min-width: 34px; height: 34px; padding: 0 5px; box-sizing: border-box; border-radius: 17px; display: grid; place-items: center; background: #14161b; color: #e8a91c; font: 900 18px/1 var(--disp); border: 2px solid #fbf6ea; }
+.tcard .tbadge { position: absolute; left: 8px; top: 8px; z-index: 2; font: 800 10px/1 Inter, sans-serif; font-style: normal; letter-spacing: .6px; padding: 4px 6px; border-radius: 6px; background: #e8a91c; color: #14161b; }
+.tcard .tstamp { position: absolute; left: 50%; top: 34%; z-index: 2; transform: translate(-50%, -50%) rotate(-12deg); font: 900 22px/1 var(--disp); font-style: normal; letter-spacing: 2px; color: #2e8b57; border: 3px solid #2e8b57; border-radius: 8px; padding: 3px 10px; background: rgba(251, 246, 234, .82); }
+.tcard.long { background: #fff3d6; border-color: #e8c66a; }
+button.tcard { cursor: pointer; font: inherit; }
+.tcard.offer-off { opacity: .78; }
+.tcard.offer-on { border-color: #14161b; transform: translateY(-3px); box-shadow: 0 0 0 3px #e8a91c, 0 10px 20px rgba(0, 0, 0, .18); }
+.tcard.offer-on .tinfo small { color: #b07a00; }
+.tcard.done .tinfo small { color: #2e8b57; }
 .tk { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); text-align: left; min-height: 54px; width: 100%; }
 .tk > span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .tk small { color: var(--mute); font-weight: 500; }
