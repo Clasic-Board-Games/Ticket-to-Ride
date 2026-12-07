@@ -10,6 +10,7 @@ import { forget, net, remember, type ChatLine, type TableInfo } from './net.js';
 import { app, seatColors } from './state.js';
 import { $, $$, ask, closeModal, esc, toast } from './ui.js';
 import { voice } from './voice.js';
+import { AvDock } from './av-dock.js';
 import { bridge } from './launcher-bridge.js';
 
 let room: Room | null = null;
@@ -123,23 +124,21 @@ function renderEmpty() {
 
 /* ------------------------------------------------------------------ voice */
 
+/** The table's voice key while this player is seated at a game in progress. */
+const voiceSeat = () => (T && !T.spectator && T.you !== null && T.status === 'playing' ? `table:${T.roomId}` : null);
+let dock: AvDock | null = null;
+
 async function syncVoice() {
   if (!T || T.spectator || T.you === null) { if (voice.key.startsWith('table:')) await voice.leave(); renderMic(); return; }
   const key = `table:${T.roomId}`;
   if (T.status === 'playing' && voice.key !== key && voiceTried !== key) {
     voiceTried = key; // one attempt per table, so a server without voice isn't asked on every move
-    try { await voice.join(key, { mic: false }); } catch { /* voice is optional */ }
+    await dock?.connect(false); // the MIC and CAM buttons try again
   }
   renderMic();
 }
 
-function renderMic() {
-  const b = $<HTMLButtonElement>('#micBtn');
-  b.hidden = !T || !!T.spectator || !voice.room;
-  b.disabled = !voice.room;
-  b.textContent = !voice.room ? 'No voice' : voice.micOn ? 'Mic on' : 'Mic off';
-  b.classList.toggle('on', voice.micOn);
-}
+function renderMic() { dock?.render(); }
 
 /* ------------------------------------------------------------------ render */
 
@@ -597,6 +596,12 @@ async function exchange() {
 }
 
 export function initTable() {
+  dock = new AvDock({
+    game: 'ticket-to-ride', strip: true, toast,
+    seat: voiceSeat,
+    join: async () => { const k = voiceSeat(); if (k) await voice.join(k, { mic: false, cam: true }); },
+    corner: 'tl', offset: { x: 226, y: 40, px: 0, py: 214, lx: 150, ly: 46 },
+  });
   bridge.onChange(() => { if (T && T.status === 'waiting') renderWaiting(); });
   $('#mapWrap').addEventListener('click', e => {
     const z = (e.target as HTMLElement).closest<HTMLElement>('[data-z]');
@@ -661,7 +666,6 @@ export function initTable() {
   $('#ticketsBtn').addEventListener('click', () => { ui.tickets = !ui.tickets; ui.sel = null; ui.city = null; render(); });
   $('#chatBtn').addEventListener('click', () => document.body.classList.toggle('talk'));
   $('#talkClose').addEventListener('click', () => document.body.classList.remove('talk'));
-  $('#micBtn').addEventListener('click', () => void voice.setMic(!voice.micOn).then(renderMic));
   $('#gsay').addEventListener('submit', e => { e.preventDefault(); const i = $<HTMLInputElement>('#gmsg'); if (i.value.trim()) room?.send('chat', { text: i.value }); i.value = ''; });
   $('#gemo').addEventListener('click', e => { const b = e.target as HTMLElement; if (b.tagName === 'BUTTON') room?.send('chat', { text: b.textContent }); });
   $('#talkTabs').addEventListener('click', e => {
