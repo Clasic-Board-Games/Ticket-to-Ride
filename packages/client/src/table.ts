@@ -4,6 +4,7 @@ import {
   type Card, type Color, type GameView, type Route, type ShipKey,
 } from '@iron/rules';
 import { Board } from './board.js';
+import { gameLook, onLooksChange, shade, tableTheme, wantLooks } from './cosmetics.js';
 import { ticketCard } from './tickets.js';
 import { CARD, cardHtml } from './cards.js';
 import { forget, net, remember, type ChatLine, type TableInfo } from './net.js';
@@ -63,6 +64,14 @@ const canAct = () => !!V()?.you?.canAct && T?.status === 'playing';
 const myTurn = () => { const v = V(); return !!v && canAct() && v.cur === you() && v.phase.k === 'turn'; };
 const fresh = () => { const v = V(); return myTurn() && v!.phase.k === 'turn' && v!.phase.drawn === 0; };
 const colors = () => (V() ? seatColors(V()!.players.length, you()) : []);
+/** Each seat's Iron Horizon train set from the launcher Locker (null = the normal cars), and the host's table theme. */
+function trains(): (string[] | null)[] {
+  if (!T) return [];
+  wantLooks(T.seats.filter(s => s && !s.bot).map(s => s.id));
+  tableTheme(T.seats.find(s => s && s.host && !s.bot)?.id, (t, felt) => `#mapHost.b3d { background: radial-gradient(ellipse at 50% 25%, ${shade(felt, 0.15)} 0%, ${felt} 55%, ${shade(t.room, -0.45)} 100%) !important; }`);
+  return T.seats.map(s => { const g = s && !s.bot ? gameLook(s.id) : null; return g && g.a.length >= 2 ? g.a.map(String) : null; });
+}
+onLooksChange(() => { if (T?.view) renderBoard(T.view); });
 const help = () => !!app.settings.game.colorHelp;
 /** Replace an element's HTML only when it changed, so a tap in progress isn't lost to a re-render. */
 function put(sel: string, html: string) { const el = $(sel); if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } }
@@ -193,7 +202,7 @@ function renderBoard(v: GameView) {
   }
   board!.padBottom = T!.spectator ? 0 : 62;
   board!.update({
-    rules: v.rules, claimed: v.claimed, colors: colors(), stationAt: v.stationAt, harborAt: v.harborAt,
+    rules: v.rules, claimed: v.claimed, colors: colors(), trains: trains(), stationAt: v.stationAt, harborAt: v.harborAt,
     selected: ui.sel, lastRoute: v.lastRoute, ticketCities, pickCities, help: help(),
   });
   $('#hint').textContent = hintText(v);
