@@ -19,6 +19,8 @@ export interface BoardState {
   rules: Rules;
   claimed: (number | null)[];
   colors: string[];
+  /** Each seat's Iron Horizon train set from the launcher Locker: [body trim, accent, ...], or null for the normal look. */
+  trains?: (string[] | null)[];
   stationAt: Record<number, number>;
   harborAt: Record<number, number>;
   selected: number | null;
@@ -245,7 +247,7 @@ export class Board {
         else cars += `<rect x="${cx.toFixed(1)}" y="${(-carH / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${carH}" rx="1.2" fill="${gold ? '#e8a91c' : fill}" stroke="${edge}" stroke-width="${kind === 'tunnel' ? 1.2 : 0.9}"${kind === 'tunnel' ? ' stroke-dasharray="2 1.4"' : ''}/>`;
         if (owner !== null) cars += kind === 'ship'
           ? `<circle cx="${(cx + w / 2).toFixed(1)}" cy="0" r="${(carH / 5).toFixed(1)}" fill="#fff" opacity=".9"/>`
-          : `<rect x="${(cx + w * 0.3).toFixed(1)}" y="${(-carH / 2 + 1.6).toFixed(1)}" width="${(w * 0.4).toFixed(1)}" height="${(carH - 3.2).toFixed(1)}" rx="1" fill="#fff" opacity=".85"/>`;
+          : `<rect x="${(cx + w * 0.3).toFixed(1)}" y="${(-carH / 2 + 1.6).toFixed(1)}" width="${(w * 0.4).toFixed(1)}" height="${(carH - 3.2).toFixed(1)}" rx="1" fill="${st.trains?.[owner]?.[1] ?? '#fff'}" opacity=".85"/>`;
         if (kind === 'pair') cars += `<rect x="${cx.toFixed(1)}" y="-.8" width="${w.toFixed(1)}" height="1.6" fill="${edge}" opacity=".7"/>`;
       }
       rs += `<g transform="translate(${x1.toFixed(1)} ${y1.toFixed(1)}) rotate(${ang.toFixed(2)})" class="rt${owner !== null ? ' own' : ''}${sel ? ' sel' : ''}${last ? ' last' : ''}">`
@@ -286,7 +288,7 @@ export class Board {
     const m = this.map!, prev = this.prevClaimed;
     this.prevClaimed = st.claimed.slice();
     if (!this.is3d) return;
-    const key = `${m.id}|${st.colors.join(',')}`;
+    const key = `${m.id}|${st.colors.join(',')}|${JSON.stringify(st.trains ?? [])}`;
     if (key !== this.carKey) { this.clearCars(); this.carKey = key; }
     const motion = !reduceMotion();
     let flew = false;
@@ -302,6 +304,11 @@ export class Board {
       const x1 = A.x - uy * off + ux * inset, y1 = A.y + ux * off + uy * inset;
       const len = L - 2 * inset, seg = len / e.len, ang = (Math.atan2(dy, dx) * 180) / Math.PI;
       const col = st.colors[owner] ?? '#888', side = shade(col, 0.72), end = shade(col, 0.55), roof = shade(col, 1.15);
+      // A Locker train set keeps the seat colour on the body and paints the roof stripe, window band and ends in its trim.
+      const set = st.trains?.[owner] ?? null, trim = set?.[1] ?? null;
+      const roofBg = trim ? `linear-gradient(90deg,${col} 0 14%,${trim} 14% 22%,${roof} 22% 78%,${trim} 78% 86%,${col} 86%)` : `linear-gradient(180deg,${roof} 0%,${col} 45%)`;
+      const sideBg = (dir: string) => trim ? `linear-gradient(${dir},#14161b 0 22%,${side} 22% 56%,${trim} 56% 66%,${side} 66%)` : `linear-gradient(${dir},#14161b 0 22%,${side} 22%)`;
+      const endBg = trim ? `radial-gradient(circle at 50% 50%,${trim} 0 22%,${end} 24%)` : end;
       const cl = Math.max(3, seg - 1.6), D = carH * 0.92, H = carH * 0.72;
       const face = (w: number, h: number, xf: string, bg: string) =>
         `<i style="left:${(-w / 2).toFixed(2)}px;top:${(-h / 2).toFixed(2)}px;width:${w.toFixed(2)}px;height:${h.toFixed(2)}px;transform:${xf};background:${bg}"></i>`;
@@ -312,11 +319,11 @@ export class Board {
         const fx = fresh ? `<b class="${ship ? 'splash' : 'dust'}" style="left:${(-cl / 2 - 2).toFixed(2)}px;top:${(-D / 2 - 2).toFixed(2)}px;width:${(cl + 4).toFixed(2)}px;height:${(D + 4).toFixed(2)}px"></b>` : '';
         html += `<div class="car${ship ? ' boat' : ''}" style="left:${x.toFixed(2)}px;top:${y.toFixed(2)}px;transform:rotate(${ang.toFixed(2)}deg);--dl:${dl}s;--bob:${(k * 0.37).toFixed(2)}s">` + fx + shadow
           + (ship ? boatBox(cl, D, carH, col) : `<div class="box">`
-          + face(cl, D, `translateZ(${H}px)`, `linear-gradient(180deg,${roof} 0%,${col} 45%)`)
-          + face(cl, H, `translateZ(${H / 2}px) rotateX(90deg) translateZ(${D / 2}px)`, `linear-gradient(180deg,#14161b 0 22%,${side} 22%)`)
-          + face(cl, H, `translateZ(${H / 2}px) rotateX(-90deg) translateZ(${D / 2}px)`, `linear-gradient(0deg,#14161b 0 22%,${side} 22%)`)
-          + face(H, D, `translateZ(${H / 2}px) rotateY(90deg) translateZ(${cl / 2}px)`, end)
-          + face(H, D, `translateZ(${H / 2}px) rotateY(-90deg) translateZ(${cl / 2}px)`, end)
+          + face(cl, D, `translateZ(${H}px)`, roofBg)
+          + face(cl, H, `translateZ(${H / 2}px) rotateX(90deg) translateZ(${D / 2}px)`, sideBg('180deg'))
+          + face(cl, H, `translateZ(${H / 2}px) rotateX(-90deg) translateZ(${D / 2}px)`, sideBg('0deg'))
+          + face(H, D, `translateZ(${H / 2}px) rotateY(90deg) translateZ(${cl / 2}px)`, endBg)
+          + face(H, D, `translateZ(${H / 2}px) rotateY(-90deg) translateZ(${cl / 2}px)`, endBg)
           + `</div>`)
           + `</div>`;
       }
