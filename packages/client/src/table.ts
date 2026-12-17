@@ -12,6 +12,7 @@ import { $, $$, ask, closeModal, esc, toast } from './ui.js';
 import { voice } from './voice.js';
 import { AvDock } from './av-dock.js';
 import { bridge } from './launcher-bridge.js';
+import { turnAlerts } from './launcher-turn.js';
 
 let room: Room | null = null;
 let T: TableInfo | null = null;
@@ -97,6 +98,7 @@ export async function enter(r: Room) {
 }
 
 export async function leave(goLobby = true) {
+  turnAlerts.report(null);
   const r = room;
   room = null; T = null; forget(); bridge.setTable(null);
   await voice.leave();
@@ -219,6 +221,7 @@ function renderRail(v: GameView) {
   const pill = $('#turnPill');
   pill.textContent = over ? 'Game over' : T!.spectator ? 'Watching' : myTurn() || v.you?.canAct ? 'Your turn' : `${v.players[v.actor]?.name ?? ''}'s turn`;
   pill.className = 'pill' + (myTurn() || v.you?.canAct ? ' go' : '');
+  turnAlerts.report(!over && T!.status === 'playing' && v.phase.k === 'turn' && v.players[v.cur] ? { key: v.cur, isMe: myTurn(), name: v.players[v.cur].name } : null);
   $('#modeName').textContent = M.label;
   put('#players', v.players.map((p, i) => {
     const s = T!.seats[i];
