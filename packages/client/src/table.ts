@@ -194,7 +194,7 @@ function renderBoard(v: GameView) {
   board!.padBottom = T!.spectator ? 0 : 62;
   board!.update({
     rules: v.rules, claimed: v.claimed, colors: colors(), stationAt: v.stationAt, harborAt: v.harborAt,
-    selected: ui.sel, lastRoute: v.lastRoute, ticketCities, pickCities, help: help(),
+    selected: ui.sel, lastRoute: v.lastRoute, ticketCities, pickCities, help: help(), scores: v.players.map(p => p.points),
   });
   $('#hint').textContent = hintText(v);
 }

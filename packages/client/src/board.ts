@@ -1,6 +1,6 @@
 import { MAPS, MODES, ROUTE_POINTS, kindOf, type MapData, type MapId, type Rules } from '@iron/rules';
 import { CARD } from './cards.js';
-import { ART } from './maps/art.js';
+import { ART, type MapArt } from './maps/art.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const FILLS = ['#efe6cf', '#e4dcc2', '#f3ead8', '#ddd3b8', '#e9e1cb'];
@@ -29,6 +29,8 @@ export interface BoardState {
   pickCities: Set<number> | null;
   /** Colour-blind help: letter on each open route. */
   help: boolean;
+  /** Each seat's route points, shown as markers on a vintage map's score track. */
+  scores?: number[];
 }
 
 /**
@@ -59,6 +61,9 @@ export class Board {
   private pinch: { d: number; s: number; cx: number; cy: number; tx: number; ty: number } | null = null;
   /** Extra space kept clear at the bottom (hand bar) when fitting. */
   padBottom = 0;
+  /** Width of the score-track frame drawn around a vintage map (outside the map area). */
+  private pad = 0;
+  private vintage = false;
 
   constructor(private host: HTMLElement, private onRoute: (i: number) => void, private onCity: (i: number) => void) {
     this.svg = document.createElementNS(NS, 'svg');
@@ -88,10 +93,14 @@ export class Board {
     this.svg.setAttribute('aria-label', `${m.name} map`);
     this.host.classList.toggle('dark', art.theme === 'dark');
     this.host.style.background = art.sea;
-    let bg = `<rect width="${m.W}" height="${m.H}" fill="${art.sea}"/>`;
-    for (const [d, f] of art.land) bg += `<path d="${d}" fill="${FILLS[f % 5]}" stroke="#a89c80" stroke-width=".8" stroke-linejoin="round"/>`;
+    this.vintage = art.style === 'vintage';
+    this.pad = this.vintage ? 26 : 0;
+    this.host.classList.toggle('vintage', this.vintage);
+    let bg = this.vintage ? scoreFrame(m.W, m.H, this.pad) + vintageBg(m.W, m.H, art) : `<rect width="${m.W}" height="${m.H}" fill="${art.sea}"/>`;
+    if (!this.vintage) for (const [d, f] of art.land) bg += `<path d="${d}" fill="${FILLS[f % 5]}" stroke="#a89c80" stroke-width=".8" stroke-linejoin="round"/>`;
     if (art.decor) bg += art.decor;
     if (art.title && !art.decor) bg += `<text x="24" y="${m.H - 18}" class="mtitle">${art.title}</text>`;
+    if (this.vintage) bg += `<rect x="-1" y="-1" width="${m.W + 2}" height="${m.H + 2}" fill="none" stroke="#d9b36a" stroke-width="2"/>`;
     this.vp.innerHTML = `<g class="art">${bg}</g>`;
     this.vp.append(this.routesG, this.citiesG, this.hlG);
     this.hlG.innerHTML = '';
@@ -128,8 +137,8 @@ export class Board {
     if (!this.map) return 1;
     const w = this.host.clientWidth, h = this.host.clientHeight - this.padBottom;
     return this.is3d
-      ? Math.min(w / (this.map.W + 10), h / ((this.map.H + 10) * COS)) * 0.92
-      : Math.min(w / (this.map.W + 10), h / (this.map.H + 10));
+      ? Math.min(w / (this.map.W + 10 + 2 * this.pad), h / ((this.map.H + 10 + 2 * this.pad) * COS)) * 0.92
+      : Math.min(w / (this.map.W + 10 + 2 * this.pad), h / (this.map.H + 10 + 2 * this.pad));
   }
 
   zoom(f: number, cx = this.host.clientWidth / 2, cy = (this.host.clientHeight - this.padBottom) / 2) {
@@ -242,6 +251,8 @@ export class Board {
         const gold = kind === 'ferry' && owner === null && k < e.locos;
         if (owner !== null && this.is3d) continue;
         if (kind === 'ship') cars += `<ellipse cx="${(cx + w / 2).toFixed(1)}" cy="0" rx="${(w / 2).toFixed(1)}" ry="${(carH / 2).toFixed(1)}" fill="${fill}" stroke="${edge}" stroke-width="1"/>`;
+        else if (this.vintage) cars += `<rect x="${cx.toFixed(1)}" y="${(-carH / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${carH}" rx="1.6" fill="${gold ? '#e8a91c' : fill}" stroke="#3b3226" stroke-width=".7" filter="url(#vcar)"/>`
+          + (owner === null ? `<rect x="${(cx + 1.1).toFixed(1)}" y="${(-carH / 2 + 1.1).toFixed(1)}" width="${(w - 2.2).toFixed(1)}" height="${(carH - 2.2).toFixed(1)}" rx="1" fill="none" stroke="rgba(255,255,255,.55)" stroke-width=".5"/>` : '')
         else cars += `<rect x="${cx.toFixed(1)}" y="${(-carH / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${carH}" rx="1.2" fill="${gold ? '#e8a91c' : fill}" stroke="${edge}" stroke-width="${kind === 'tunnel' ? 1.2 : 0.9}"${kind === 'tunnel' ? ' stroke-dasharray="2 1.4"' : ''}/>`;
         if (owner !== null) cars += kind === 'ship'
           ? `<circle cx="${(cx + w / 2).toFixed(1)}" cy="0" r="${(carH / 5).toFixed(1)}" fill="#fff" opacity=".9"/>`
@@ -252,6 +263,7 @@ export class Board {
         + (sel || last ? `<rect x="-2" y="${(-carH / 2 - 2.5).toFixed(1)}" width="${(len + 4).toFixed(1)}" height="${carH + 5}" rx="3" class="glow"/>` : '')
         + cars + `<rect data-r="${i}" x="0" y="-8" width="${len.toFixed(1)}" height="16" fill="transparent" class="hit"><title>${A.name} to ${B.name}, ${e.len}</title></rect></g>`;
     });
+    if (this.vintage && st.scores) rs += scoreMarkers(m.W, m.H, this.pad, st.scores, st.colors);
     this.routesG.innerHTML = rs;
 
     const groupRing: Record<string, string> = { '2': '#2f6fd6', '3': '#c43b2e', f: '#3a9a4f', s: '#2f6fd6', c: '#e8a91c', m: '#b48cff', g: '#9fb0bf', '1': '#2f6fd6' };
@@ -261,10 +273,10 @@ export class Board {
       const pick = st.pickCities?.has(i);
       cs += `<g class="city${pick ? ' pick' : ''}">`
         + (ring ? `<circle cx="${c.x}" cy="${c.y}" r="${R + 2.6}" fill="none" stroke="${ring}" stroke-width="${st.ticketCities.has(i) ? 2.6 : 1.6}"/>` : '')
-        + `<circle cx="${c.x}" cy="${c.y}" r="${R}" class="dot"/>`
+        + (this.vintage ? `<circle cx="${c.x}" cy="${c.y + 0.8}" r="${R + 0.6}" fill="rgba(40,25,10,.35)"/><circle cx="${c.x}" cy="${c.y}" r="${R}" fill="url(#vpin)" stroke="#5a2a12" stroke-width="1"/><circle cx="${c.x - R * 0.3}" cy="${c.y - R * 0.35}" r="${R * 0.28}" fill="#fff" opacity=".7"/>` : `<circle cx="${c.x}" cy="${c.y}" r="${R}" class="dot"/>`)
         + (st.stationAt[i] !== undefined ? `<rect x="${c.x + 3}" y="${c.y - 14}" width="9" height="9" transform="rotate(45 ${c.x + 7.5} ${c.y - 9.5})" fill="${st.colors[st.stationAt[i]]}" stroke="#f4efe6" stroke-width="1.5"/>` : '')
         + (st.harborAt[i] !== undefined ? `<rect x="${c.x + 3}" y="${c.y - 17}" width="12" height="12" rx="3" fill="${st.colors[st.harborAt[i]]}" stroke="#f4efe6" stroke-width="1.5"/><text x="${c.x + 9}" y="${c.y - 8}" class="hl">H</text>` : '')
-        + `<text x="${c.x}" y="${c.y + R + 9}" class="lab">${c.name}</text>`
+        + `<text x="${c.x}" y="${c.y + R + 9}" class="lab${this.vintage ? ' vlab' : ''}">${this.vintage ? c.name.toUpperCase() : c.name}</text>`
         + (pick ? `<circle cx="${c.x}" cy="${c.y}" r="13" class="pickr"/>` : '')
         + `<circle data-c="${i}" cx="${c.x}" cy="${c.y}" r="${pick ? 15 : R + 4}" fill="transparent"><title>${c.name}</title></circle></g>`;
     });
@@ -399,4 +411,66 @@ function boatBox(cl: number, D: number, carH: number, col: string) {
     + f(fh, fs, `translateX(${fxp.toFixed(2)}px) translateZ(${H + ch + fh / 2}px) rotateY(90deg) translateZ(${fs / 2}px)`, shade(col, 0.8))
     + f(fh, fs, `translateX(${fxp.toFixed(2)}px) translateZ(${H + ch + fh / 2}px) rotateY(-90deg) translateZ(${fs / 2}px)`, shade(col, 0.8))
     + `</div>`;
+}
+
+/** Old survey-map background: pale sketched land, blue-grey sea with engraved wave lines, soft vignette. */
+function vintageBg(W: number, H: number, art: MapArt) {
+  let land = '';
+  for (const [d] of art.land) land += `<path d="${d}"/>`;
+  return `<defs>
+    <filter id="vpaper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 .35  0 0 0 0 .38  0 0 0 0 .42  0 0 0 .16 0"/><feComposite in2="SourceGraphic" operator="in"/><feBlend in="SourceGraphic" mode="multiply"/></filter>
+    <filter id="vrelief" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".018 .03" numOctaves="3" seed="9"/><feColorMatrix type="matrix" values="0 0 0 0 .55  0 0 0 0 .62  0 0 0 0 .68  0 0 0 1.1 -.45"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+    <filter id="vcar" x="-10%" y="-30%" width="120%" height="170%"><feDropShadow dx=".3" dy=".7" stdDeviation=".35" flood-color="#2a1d10" flood-opacity=".45"/></filter>
+    <pattern id="vwave" width="14" height="7" patternUnits="userSpaceOnUse"><path d="M0 4 q3.5 -2.4 7 0 t7 0" fill="none" stroke="#8fa9b6" stroke-width=".55" opacity=".55"/></pattern>
+    <radialGradient id="vpin" cx=".38" cy=".35" r=".75"><stop offset="0" stop-color="#ffb27a"/><stop offset=".55" stop-color="#d0612a"/><stop offset="1" stop-color="#7a2f10"/></radialGradient>
+    <radialGradient id="vvig" cx=".5" cy=".5" r=".75"><stop offset=".6" stop-color="#5b4a33" stop-opacity="0"/><stop offset="1" stop-color="#5b4a33" stop-opacity=".28"/></radialGradient>
+  </defs>
+  <rect width="${W}" height="${H}" fill="${art.sea}"/>
+  <rect width="${W}" height="${H}" fill="url(#vwave)"/>
+  <g fill="none" stroke="#f3f1ea" stroke-width="7" stroke-linejoin="round" opacity=".55">${land}</g>
+  <g fill="#eef0ea" stroke="none">${land}</g>
+  <g fill="#eef0ea" filter="url(#vrelief)" opacity=".75">${land}</g>
+  <g fill="none" stroke="#9db1bb" stroke-width=".7" stroke-dasharray="3 1.6" stroke-linejoin="round">${land}</g>
+  <rect width="${W}" height="${H}" fill="#f4efe2" filter="url(#vpaper)" opacity=".9" style="mix-blend-mode:multiply"/>
+  <rect width="${W}" height="${H}" fill="url(#vvig)"/>`;
+}
+
+/** Score track around the board: numbered squares 0–99 running clockwise from the top-left corner. */
+function scoreFrame(W: number, H: number, P: number) {
+  const n = 100;
+  let cells = '';
+  for (let i = 0; i < n; i++) {
+    const { x, y, w, h, cx, cy } = trackCell(W, H, P, i);
+    cells += `<rect x="${(x + 0.8).toFixed(1)}" y="${(y + 0.8).toFixed(1)}" width="${(w - 1.6).toFixed(1)}" height="${(h - 1.6).toFixed(1)}" rx="2" class="sq${i % 5 === 0 ? ' five' : ''}"/>`
+      + `<text x="${cx.toFixed(1)}" y="${(cy + 3).toFixed(1)}" class="sqn">${i}</text>`;
+  }
+  return `<g class="frame"><rect x="${-P - 3}" y="${-P - 3}" width="${W + 2 * P + 6}" height="${H + 2 * P + 6}" rx="5" fill="#6b2a1d"/>`
+    + `<rect x="${-P - 3}" y="${-P - 3}" width="${W + 2 * P + 6}" height="${H + 2 * P + 6}" rx="5" fill="none" stroke="#d9b36a" stroke-width="1.6"/>`
+    + cells + '</g>';
+}
+
+/** Square i (0–99) of the score track. */
+function trackCell(W: number, H: number, P: number, i: number) {
+  const step = (2 * (W + H)) / 100;
+  let d = i * step, x: number, y: number, horiz: boolean;
+  if (d < W) { x = d; y = -P; horiz = true; }
+  else if ((d -= W) < H) { x = W; y = d; horiz = false; }
+  else if ((d -= H) < W) { x = W - d - step; y = H; horiz = true; }
+  else { d -= W; x = -P; y = H - d - step; horiz = false; }
+  const w = horiz ? step : P, h = horiz ? P : step;
+  return { x, y, w, h, cx: x + w / 2, cy: y + h / 2 };
+}
+
+/** A scoring disc per player on the track (laps past 100 wrap around); discs on the same square stack. */
+function scoreMarkers(W: number, H: number, P: number, scores: number[], colors: string[]) {
+  const seen = new Map<number, number>();
+  let out = '';
+  scores.forEach((pts, seat) => {
+    const i = ((Math.max(0, pts) % 100) + 100) % 100, k = seen.get(i) ?? 0;
+    seen.set(i, k + 1);
+    const c = trackCell(W, H, P, i);
+    out += `<g class="smk"><circle cx="${c.cx.toFixed(1)}" cy="${(c.cy - k * 3.2).toFixed(1)}" r="7" fill="${colors[seat]}" stroke="#14161b" stroke-width="1.4"/>`
+      + `<circle cx="${(c.cx - 2).toFixed(1)}" cy="${(c.cy - k * 3.2 - 2.2).toFixed(1)}" r="1.8" fill="#fff" opacity=".55"/></g>`;
+  });
+  return out;
 }
