@@ -1,6 +1,6 @@
 import { MAPS, MODES, ROUTE_POINTS, kindOf, type MapData, type MapId, type Rules } from '@iron/rules';
 import { CARD } from './cards.js';
-import { ART } from './maps/art.js';
+import { ART, type MapArt } from './maps/art.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const FILLS = ['#efe6cf', '#e4dcc2', '#f3ead8', '#ddd3b8', '#e9e1cb'];
@@ -31,6 +31,8 @@ export interface BoardState {
   pickCities: Set<number> | null;
   /** Colour-blind help: letter on each open route. */
   help: boolean;
+  /** Each seat's route points, shown as markers on a vintage map's score track. */
+  scores?: number[];
 }
 
 /**
@@ -61,6 +63,9 @@ export class Board {
   private pinch: { d: number; s: number; cx: number; cy: number; tx: number; ty: number } | null = null;
   /** Extra space kept clear at the bottom (hand bar) when fitting. */
   padBottom = 0;
+  /** Width of the score-track frame drawn around a vintage map (outside the map area). */
+  private pad = 0;
+  private vintage = false;
 
   constructor(private host: HTMLElement, private onRoute: (i: number) => void, private onCity: (i: number) => void) {
     this.svg = document.createElementNS(NS, 'svg');
@@ -86,14 +91,19 @@ export class Board {
   setMap(id: MapId) {
     if (this.mapId === id) return;
     this.mapId = id;
+    this.bowCache = null;
     const m = (this.map = MAPS[id]), art = ART[id];
     this.svg.setAttribute('aria-label', `${m.name} map`);
     this.host.classList.toggle('dark', art.theme === 'dark');
     this.host.style.background = art.sea;
-    let bg = `<rect width="${m.W}" height="${m.H}" fill="${art.sea}"/>`;
-    for (const [d, f] of art.land) bg += `<path d="${d}" fill="${FILLS[f % 5]}" stroke="#a89c80" stroke-width=".8" stroke-linejoin="round"/>`;
+    this.vintage = art.style === 'vintage';
+    this.pad = this.vintage ? 26 : 0;
+    this.host.classList.toggle('vintage', this.vintage);
+    let bg = this.vintage ? scoreFrame(m.W, m.H, this.pad) + vintageBg(m.W, m.H, art) : `<rect width="${m.W}" height="${m.H}" fill="${art.sea}"/>`;
+    if (!this.vintage) for (const [d, f] of art.land) bg += `<path d="${d}" fill="${FILLS[f % 5]}" stroke="#a89c80" stroke-width=".8" stroke-linejoin="round"/>`;
     if (art.decor) bg += art.decor;
     if (art.title && !art.decor) bg += `<text x="24" y="${m.H - 18}" class="mtitle">${art.title}</text>`;
+    if (this.vintage) bg += `<rect x="-1" y="-1" width="${m.W + 2}" height="${m.H + 2}" fill="none" stroke="#d9b36a" stroke-width="2"/>`;
     this.vp.innerHTML = `<g class="art">${bg}</g>`;
     this.vp.append(this.routesG, this.citiesG, this.hlG);
     this.hlG.innerHTML = '';
@@ -130,8 +140,8 @@ export class Board {
     if (!this.map) return 1;
     const w = this.host.clientWidth, h = this.host.clientHeight - this.padBottom;
     return this.is3d
-      ? Math.min(w / (this.map.W + 10), h / ((this.map.H + 10) * COS)) * 0.92
-      : Math.min(w / (this.map.W + 10), h / (this.map.H + 10));
+      ? Math.min(w / (this.map.W + 10 + 2 * this.pad), h / ((this.map.H + 10 + 2 * this.pad) * COS)) * 0.92
+      : Math.min(w / (this.map.W + 10 + 2 * this.pad), h / (this.map.H + 10 + 2 * this.pad));
   }
 
   zoom(f: number, cx = this.host.clientWidth / 2, cy = (this.host.clientHeight - this.padBottom) / 2) {
@@ -226,34 +236,37 @@ export class Board {
     this.last = st;
     const art = ART[m.id], dark = art.theme === 'dark';
     const edge = dark ? '#efe9ff' : '#14161b';
-    const R = m.cities.length > 60 ? 4.5 : m.cities.length > 30 ? 5.5 : 7;
-    const carH = m.cities.length > 60 ? 6 : 8;
+    const R = this.vintage ? 6.5 : m.cities.length > 60 ? 4.5 : m.cities.length > 30 ? 5.5 : 7;
+    const carH = this.vintage ? 11 : m.cities.length > 60 ? 6 : 8;
     let rs = '';
     m.routes.forEach((e, i) => {
       const A = m.cities[e.a], B = m.cities[e.b];
-      const dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
-      const off = e.twin >= 0 ? (i < e.twin ? -1 : 1) * (carH * 0.55) : 0, inset = R + 1.5;
-      const x1 = A.x - uy * off + ux * inset, y1 = A.y + ux * off + uy * inset;
-      const len = L - 2 * inset, seg = len / e.len, ang = (Math.atan2(dy, dx) * 180) / Math.PI;
+      const slots = this.slots(i, R, carH);
       const owner = st.claimed[i], kind = kindOf(st.rules, e);
       const fill = owner !== null ? st.colors[owner] : CARD[e.color].bg;
       const sel = st.selected === i, last = st.lastRoute === i && owner !== null;
-      let cars = '';
-      for (let k = 0; k < e.len; k++) {
-        const cx = k * seg + 0.8, w = seg - 1.6;
+      let cars = '', glow = '', hit = '';
+      slots.forEach((q, k) => {
+        const w = q.w, x0 = -w / 2;
         const gold = kind === 'ferry' && owner === null && k < e.locos;
-        if (owner !== null && this.is3d) continue;
-        if (kind === 'ship') cars += `<ellipse cx="${(cx + w / 2).toFixed(1)}" cy="0" rx="${(w / 2).toFixed(1)}" ry="${(carH / 2).toFixed(1)}" fill="${fill}" stroke="${edge}" stroke-width="1"/>`;
-        else cars += `<rect x="${cx.toFixed(1)}" y="${(-carH / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${carH}" rx="1.2" fill="${gold ? '#e8a91c' : fill}" stroke="${edge}" stroke-width="${kind === 'tunnel' ? 1.2 : 0.9}"${kind === 'tunnel' ? ' stroke-dasharray="2 1.4"' : ''}/>`;
-        if (owner !== null) cars += kind === 'ship'
-          ? `<circle cx="${(cx + w / 2).toFixed(1)}" cy="0" r="${(carH / 5).toFixed(1)}" fill="#fff" opacity=".9"/>`
-          : `<rect x="${(cx + w * 0.3).toFixed(1)}" y="${(-carH / 2 + 1.6).toFixed(1)}" width="${(w * 0.4).toFixed(1)}" height="${(carH - 3.2).toFixed(1)}" rx="1" fill="${st.trains?.[owner]?.[1] ?? '#fff'}" opacity=".85"/>`;
-        if (kind === 'pair') cars += `<rect x="${cx.toFixed(1)}" y="-.8" width="${w.toFixed(1)}" height="1.6" fill="${edge}" opacity=".7"/>`;
-      }
-      rs += `<g transform="translate(${x1.toFixed(1)} ${y1.toFixed(1)}) rotate(${ang.toFixed(2)})" class="rt${owner !== null ? ' own' : ''}${sel ? ' sel' : ''}${last ? ' last' : ''}">`
-        + (sel || last ? `<rect x="-2" y="${(-carH / 2 - 2.5).toFixed(1)}" width="${(len + 4).toFixed(1)}" height="${carH + 5}" rx="3" class="glow"/>` : '')
-        + cars + `<rect data-r="${i}" x="0" y="-8" width="${len.toFixed(1)}" height="16" fill="transparent" class="hit"><title>${A.name} to ${B.name}, ${e.len}</title></rect></g>`;
+        const at = `transform="translate(${q.x.toFixed(1)} ${q.y.toFixed(1)}) rotate(${q.ang.toFixed(1)})"`;
+        if (sel || last) glow += `<rect ${at} x="${(x0 - 1.6).toFixed(1)}" y="${(-carH / 2 - 2.2).toFixed(1)}" width="${(w + 3.2).toFixed(1)}" height="${carH + 4.4}" rx="2.6" class="glow"/>`;
+        hit += `<rect ${at} data-r="${i}" x="${(x0 - 1).toFixed(1)}" y="-8" width="${(w + 2).toFixed(1)}" height="16" fill="transparent" class="hit"><title>${A.name} to ${B.name}, ${e.len}</title></rect>`;
+        if (owner !== null && this.is3d) return;
+        let c = '';
+        if (kind === 'ship') c += `<ellipse cx="0" cy="0" rx="${(w / 2).toFixed(1)}" ry="${(carH / 2).toFixed(1)}" fill="${fill}" stroke="${edge}" stroke-width="1"/>`;
+        else if (this.vintage) c += `<rect x="${x0.toFixed(1)}" y="${(-carH / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${carH}" rx="1.6" fill="${gold ? '#e8a91c' : fill}" stroke="#3b3226" stroke-width=".7" filter="url(#vcar)"/>`
+          + (owner === null ? `<rect x="${(x0 + 1.1).toFixed(1)}" y="${(-carH / 2 + 1.1).toFixed(1)}" width="${(w - 2.2).toFixed(1)}" height="${(carH - 2.2).toFixed(1)}" rx="1" fill="none" stroke="rgba(255,255,255,.55)" stroke-width=".5"/>` : '');
+        else c += `<rect x="${x0.toFixed(1)}" y="${(-carH / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${carH}" rx="1.2" fill="${gold ? '#e8a91c' : fill}" stroke="${edge}" stroke-width="${kind === 'tunnel' ? 1.2 : 0.9}"${kind === 'tunnel' ? ' stroke-dasharray="2 1.4"' : ''}/>`;
+        if (owner !== null) c += kind === 'ship'
+          ? `<circle cx="0" cy="0" r="${(carH / 5).toFixed(1)}" fill="#fff" opacity=".9"/>`
+          : `<rect x="${(-w * 0.2).toFixed(1)}" y="${(-carH / 2 + 1.6).toFixed(1)}" width="${(w * 0.4).toFixed(1)}" height="${(carH - 3.2).toFixed(1)}" rx="1" fill="${st.trains?.[owner]?.[1] ?? '#fff'}" opacity=".85"/>`;
+        if (kind === 'pair') c += `<rect x="${x0.toFixed(1)}" y="-.8" width="${w.toFixed(1)}" height="1.6" fill="${edge}" opacity=".7"/>`;
+        cars += `<g ${at}>${c}</g>`;
+      });
+      rs += `<g class="rt${owner !== null ? ' own' : ''}${sel ? ' sel' : ''}${last ? ' last' : ''}">` + glow + cars + hit + '</g>';
     });
+    if (this.vintage && st.scores) rs += scoreMarkers(m.W, m.H, this.pad, st.scores, st.colors);
     this.routesG.innerHTML = rs;
 
     const groupRing: Record<string, string> = { '2': '#2f6fd6', '3': '#c43b2e', f: '#3a9a4f', s: '#2f6fd6', c: '#e8a91c', m: '#b48cff', g: '#9fb0bf', '1': '#2f6fd6' };
@@ -263,15 +276,84 @@ export class Board {
       const pick = st.pickCities?.has(i);
       cs += `<g class="city${pick ? ' pick' : ''}">`
         + (ring ? `<circle cx="${c.x}" cy="${c.y}" r="${R + 2.6}" fill="none" stroke="${ring}" stroke-width="${st.ticketCities.has(i) ? 2.6 : 1.6}"/>` : '')
-        + `<circle cx="${c.x}" cy="${c.y}" r="${R}" class="dot"/>`
+        + (this.vintage ? `<circle cx="${c.x}" cy="${c.y + 0.8}" r="${R + 0.6}" fill="rgba(40,25,10,.35)"/><circle cx="${c.x}" cy="${c.y}" r="${R}" fill="url(#vpin)" stroke="#5a2a12" stroke-width="1"/><circle cx="${c.x - R * 0.3}" cy="${c.y - R * 0.35}" r="${R * 0.28}" fill="#fff" opacity=".7"/>` : `<circle cx="${c.x}" cy="${c.y}" r="${R}" class="dot"/>`)
         + (st.stationAt[i] !== undefined ? `<rect x="${c.x + 3}" y="${c.y - 14}" width="9" height="9" transform="rotate(45 ${c.x + 7.5} ${c.y - 9.5})" fill="${st.colors[st.stationAt[i]]}" stroke="#f4efe6" stroke-width="1.5"/>` : '')
         + (st.harborAt[i] !== undefined ? `<rect x="${c.x + 3}" y="${c.y - 17}" width="12" height="12" rx="3" fill="${st.colors[st.harborAt[i]]}" stroke="#f4efe6" stroke-width="1.5"/><text x="${c.x + 9}" y="${c.y - 8}" class="hl">H</text>` : '')
-        + `<text x="${c.x}" y="${c.y + R + 9}" class="lab">${c.name}</text>`
+        + `<text x="${c.x}" y="${c.y + R + 9}" class="lab${this.vintage ? ' vlab' : ''}">${this.vintage ? c.name.toUpperCase() : c.name}</text>`
         + (pick ? `<circle cx="${c.x}" cy="${c.y}" r="13" class="pickr"/>` : '')
         + `<circle data-c="${i}" cx="${c.x}" cy="${c.y}" r="${pick ? 15 : R + 4}" fill="transparent"><title>${c.name}</title></circle></g>`;
     });
     this.citiesG.innerHTML = cs;
     this.updateCars(st, R, carH);
+  }
+
+  /**
+   * Where each space of a route sits: centre, angle (degrees) and length along the track. Straight between the two
+   * cities, or on a vintage map a gentle curve that bows away from nearby cities (both tracks of a double bow together).
+   */
+  /** Vintage maps: how far each route bows sideways. A bow that would run into another route is dropped, so routes never cross. */
+  private bowCache: number[] | null = null;
+  private bows(): number[] {
+    if (this.bowCache) return this.bowCache;
+    const m = this.map!, n = m.routes.length, bow: number[] = Array(n).fill(0);
+    if (!this.vintage) return (this.bowCache = bow);
+    m.routes.forEach((e, i) => {
+      if (e.len < 3 || e.twin >= 0) return;
+      const A = m.cities[e.a], B = m.cities[e.b], dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L;
+      // Bow to the side with fewer cities close to the middle of the route.
+      const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
+      let side = 0;
+      m.cities.forEach((c, j) => {
+        if (j === e.a || j === e.b) return;
+        const d = Math.hypot(c.x - mx, c.y - my);
+        if (d < L * 0.7) side += Math.sign((c.x - mx) * nx + (c.y - my) * ny) / Math.max(10, d);
+      });
+      bow[i] = (side > 0 ? -1 : side < 0 ? 1 : i % 2 ? 1 : -1) * Math.min(L * 0.055, 11);
+    });
+    const curve = (i: number) => {
+      const e = m.routes[i], A = m.cities[e.a], B = m.cities[e.b], dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy);
+      const cx = (A.x + B.x) / 2 + (-dy / L) * bow[i] * 2, cy = (A.y + B.y) / 2 + (dx / L) * bow[i] * 2, pts: [number, number][] = [];
+      // the ends are left out: routes that share a city always meet there
+      for (let k = 6; k <= 26; k++) { const t = k / 32, u = 1 - t; pts.push([u * u * A.x + 2 * u * t * cx + t * t * B.x, u * u * A.y + 2 * u * t * cy + t * t * B.y]); }
+      return pts;
+    };
+    for (let i = 0; i < n; i++) {
+      if (!bow[i]) continue;
+      const mine = curve(i);
+      for (let j = 0; j < n; j++) {
+        if (j === i) continue;
+        const need = m.routes[j].twin >= 0 ? 17 : 12, theirs = curve(j);
+        if (mine.some(p => theirs.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < need))) { bow[i] = 0; break; }
+      }
+    }
+    return (this.bowCache = bow);
+  }
+
+  private slots(i: number, R: number, carH: number): { x: number; y: number; ang: number; w: number }[] {
+    const m = this.map!, e = m.routes[i], A = m.cities[e.a], B = m.cities[e.b];
+    const dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L;
+    const off = e.twin >= 0 ? (i < e.twin ? -1 : 1) * (carH * (this.vintage ? 0.62 : 0.55)) : 0, inset = R + 1.5;
+    const gap = this.vintage ? 2.2 : 1.6;
+    const bow = this.bows()[i];
+    // Sample the centre curve (quadratic Bezier), offset for doubles, then place spaces by arc length.
+    const cx = (A.x + B.x) / 2 + nx * bow * 2, cy = (A.y + B.y) / 2 + ny * bow * 2, N = 48;
+    const pts: { x: number; y: number }[] = [];
+    for (let k = 0; k <= N; k++) {
+      const t = k / N, u = 1 - t;
+      const x = u * u * A.x + 2 * u * t * cx + t * t * B.x, y = u * u * A.y + 2 * u * t * cy + t * t * B.y;
+      const tx = 2 * u * (cx - A.x) + 2 * t * (B.x - cx), ty = 2 * u * (cy - A.y) + 2 * t * (B.y - cy), tl = Math.hypot(tx, ty) || 1;
+      pts.push({ x: x - (ty / tl) * off, y: y + (tx / tl) * off });
+    }
+    const acc = [0];
+    for (let k = 1; k <= N; k++) acc.push(acc[k - 1] + Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y));
+    const total = acc[N], usable = total - 2 * inset, seg = usable / e.len;
+    const at = (d: number) => {
+      let k = 1;
+      while (k < N && acc[k] < d) k++;
+      const f = (d - acc[k - 1]) / (acc[k] - acc[k - 1] || 1), p = pts[k - 1], q = pts[k];
+      return { x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f, ang: (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI };
+    };
+    return Array.from({ length: e.len }, (_, k) => ({ ...at(inset + (k + 0.5) * seg), w: seg - gap }));
   }
 
   private clearCars() {
@@ -299,22 +381,19 @@ export class Board {
       const ship = kindOf(st.rules, e) === 'ship';
       const fresh = motion && !!prev && (prev[i] === null || prev[i] === undefined);
       const A = m.cities[e.a], B = m.cities[e.b];
-      const dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
-      const off = e.twin >= 0 ? (i < e.twin ? -1 : 1) * (carH * 0.55) : 0, inset = R + 1.5;
-      const x1 = A.x - uy * off + ux * inset, y1 = A.y + ux * off + uy * inset;
-      const len = L - 2 * inset, seg = len / e.len, ang = (Math.atan2(dy, dx) * 180) / Math.PI;
+      const slots = this.slots(i, R, carH);
       const col = st.colors[owner] ?? '#888', side = shade(col, 0.72), end = shade(col, 0.55), roof = shade(col, 1.15);
       // A Locker train set keeps the seat colour on the body and paints the roof stripe, window band and ends in its trim.
       const set = st.trains?.[owner] ?? null, trim = set?.[1] ?? null;
       const roofBg = trim ? `linear-gradient(90deg,${col} 0 14%,${trim} 14% 22%,${roof} 22% 78%,${trim} 78% 86%,${col} 86%)` : `linear-gradient(180deg,${roof} 0%,${col} 45%)`;
       const sideBg = (dir: string) => trim ? `linear-gradient(${dir},#14161b 0 22%,${side} 22% 56%,${trim} 56% 66%,${side} 66%)` : `linear-gradient(${dir},#14161b 0 22%,${side} 22%)`;
       const endBg = trim ? `radial-gradient(circle at 50% 50%,${trim} 0 22%,${end} 24%)` : end;
-      const cl = Math.max(3, seg - 1.6), D = carH * 0.92, H = carH * 0.72;
+      const D = carH * 0.92, H = carH * 0.72;
       const face = (w: number, h: number, xf: string, bg: string) =>
         `<i style="left:${(-w / 2).toFixed(2)}px;top:${(-h / 2).toFixed(2)}px;width:${w.toFixed(2)}px;height:${h.toFixed(2)}px;transform:${xf};background:${bg}"></i>`;
       let html = '';
       for (let k = 0; k < e.len; k++) {
-        const t = (k + 0.5) * seg, x = x1 + ux * t, y = y1 + uy * t, dl = (k * 0.11).toFixed(2);
+        const q = slots[k], x = q.x, y = q.y, ang = q.ang, cl = Math.max(3, q.w), dl = (k * 0.11).toFixed(2);
         const shadow = `<b class="shd${ship ? ' hull' : ''}" style="left:${(-cl / 2 - 0.6).toFixed(2)}px;top:${(-D / 2 + 0.6).toFixed(2)}px;width:${(cl + 1.6).toFixed(2)}px;height:${(D + 1.4).toFixed(2)}px"></b>`;
         const fx = fresh ? `<b class="${ship ? 'splash' : 'dust'}" style="left:${(-cl / 2 - 2).toFixed(2)}px;top:${(-D / 2 - 2).toFixed(2)}px;width:${(cl + 4).toFixed(2)}px;height:${(D + 4).toFixed(2)}px"></b>` : '';
         html += `<div class="car${ship ? ' boat' : ''}" style="left:${x.toFixed(2)}px;top:${y.toFixed(2)}px;transform:rotate(${ang.toFixed(2)}deg);--dl:${dl}s;--bob:${(k * 0.37).toFixed(2)}s">` + fx + shadow
@@ -355,7 +434,7 @@ export class Board {
     clearTimeout(this.hlT);
     const pts = ids.map(i => m.cities[i]).filter(Boolean);
     if (!pts.length) { this.hlG.innerHTML = ''; return; }
-    const R = m.cities.length > 60 ? 4.5 : m.cities.length > 30 ? 5.5 : 7;
+    const R = this.vintage ? 6.5 : m.cities.length > 60 ? 4.5 : m.cities.length > 30 ? 5.5 : 7;
     const line = pts.map(c => `${c.x},${c.y}`).join(' ');
     let h = pts.length > 1 ? `<polyline class="hlu" points="${line}"/><polyline class="hll" points="${line}"/>` : '';
     for (const c of pts) h += `<circle class="hlu" cx="${c.x}" cy="${c.y}" r="${R + 7}"/><circle class="hlp" cx="${c.x}" cy="${c.y}" r="${R + 7}"/><circle class="hlr" cx="${c.x}" cy="${c.y}" r="${R + 7}"/><circle class="hlr two" cx="${c.x}" cy="${c.y}" r="${R + 7}"/>`;
@@ -406,4 +485,66 @@ function boatBox(cl: number, D: number, carH: number, col: string) {
     + f(fh, fs, `translateX(${fxp.toFixed(2)}px) translateZ(${H + ch + fh / 2}px) rotateY(90deg) translateZ(${fs / 2}px)`, shade(col, 0.8))
     + f(fh, fs, `translateX(${fxp.toFixed(2)}px) translateZ(${H + ch + fh / 2}px) rotateY(-90deg) translateZ(${fs / 2}px)`, shade(col, 0.8))
     + `</div>`;
+}
+
+/** Old survey-map background: pale sketched land, blue-grey sea with engraved wave lines, soft vignette. */
+function vintageBg(W: number, H: number, art: MapArt) {
+  let land = '';
+  for (const [d] of art.land) land += `<path d="${d}"/>`;
+  return `<defs>
+    <filter id="vpaper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 .35  0 0 0 0 .38  0 0 0 0 .42  0 0 0 .16 0"/><feComposite in2="SourceGraphic" operator="in"/><feBlend in="SourceGraphic" mode="multiply"/></filter>
+    <filter id="vrelief" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".018 .03" numOctaves="3" seed="9"/><feColorMatrix type="matrix" values="0 0 0 0 .55  0 0 0 0 .62  0 0 0 0 .68  0 0 0 1.1 -.45"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+    <filter id="vcar" x="-10%" y="-30%" width="120%" height="170%"><feDropShadow dx=".3" dy=".7" stdDeviation=".35" flood-color="#2a1d10" flood-opacity=".45"/></filter>
+    <pattern id="vwave" width="14" height="7" patternUnits="userSpaceOnUse"><path d="M0 4 q3.5 -2.4 7 0 t7 0" fill="none" stroke="#8fa9b6" stroke-width=".55" opacity=".55"/></pattern>
+    <radialGradient id="vpin" cx=".38" cy=".35" r=".75"><stop offset="0" stop-color="#ffb27a"/><stop offset=".55" stop-color="#d0612a"/><stop offset="1" stop-color="#7a2f10"/></radialGradient>
+    <radialGradient id="vvig" cx=".5" cy=".5" r=".75"><stop offset=".6" stop-color="#5b4a33" stop-opacity="0"/><stop offset="1" stop-color="#5b4a33" stop-opacity=".28"/></radialGradient>
+  </defs>
+  <rect width="${W}" height="${H}" fill="${art.sea}"/>
+  <rect width="${W}" height="${H}" fill="url(#vwave)"/>
+  <g fill="none" stroke="#f3f1ea" stroke-width="7" stroke-linejoin="round" opacity=".55">${land}</g>
+  <g fill="#eef0ea" stroke="none">${land}</g>
+  <g fill="#eef0ea" filter="url(#vrelief)" opacity=".75">${land}</g>
+  <g fill="none" stroke="#9db1bb" stroke-width=".7" stroke-dasharray="3 1.6" stroke-linejoin="round">${land}</g>
+  <rect width="${W}" height="${H}" fill="#f4efe2" filter="url(#vpaper)" opacity=".9" style="mix-blend-mode:multiply"/>
+  <rect width="${W}" height="${H}" fill="url(#vvig)"/>`;
+}
+
+/** Score track around the board: numbered squares 0–99 running clockwise from the top-left corner. */
+function scoreFrame(W: number, H: number, P: number) {
+  const n = 100;
+  let cells = '';
+  for (let i = 0; i < n; i++) {
+    const { x, y, w, h, cx, cy } = trackCell(W, H, P, i);
+    cells += `<rect x="${(x + 0.8).toFixed(1)}" y="${(y + 0.8).toFixed(1)}" width="${(w - 1.6).toFixed(1)}" height="${(h - 1.6).toFixed(1)}" rx="2" class="sq${i % 5 === 0 ? ' five' : ''}"/>`
+      + `<text x="${cx.toFixed(1)}" y="${(cy + 3).toFixed(1)}" class="sqn">${i}</text>`;
+  }
+  return `<g class="frame"><rect x="${-P - 3}" y="${-P - 3}" width="${W + 2 * P + 6}" height="${H + 2 * P + 6}" rx="5" fill="#6b2a1d"/>`
+    + `<rect x="${-P - 3}" y="${-P - 3}" width="${W + 2 * P + 6}" height="${H + 2 * P + 6}" rx="5" fill="none" stroke="#d9b36a" stroke-width="1.6"/>`
+    + cells + '</g>';
+}
+
+/** Square i (0–99) of the score track. */
+function trackCell(W: number, H: number, P: number, i: number) {
+  const step = (2 * (W + H)) / 100;
+  let d = i * step, x: number, y: number, horiz: boolean;
+  if (d < W) { x = d; y = -P; horiz = true; }
+  else if ((d -= W) < H) { x = W; y = d; horiz = false; }
+  else if ((d -= H) < W) { x = W - d - step; y = H; horiz = true; }
+  else { d -= W; x = -P; y = H - d - step; horiz = false; }
+  const w = horiz ? step : P, h = horiz ? P : step;
+  return { x, y, w, h, cx: x + w / 2, cy: y + h / 2 };
+}
+
+/** A scoring disc per player on the track (laps past 100 wrap around); discs on the same square stack. */
+function scoreMarkers(W: number, H: number, P: number, scores: number[], colors: string[]) {
+  const seen = new Map<number, number>();
+  let out = '';
+  scores.forEach((pts, seat) => {
+    const i = ((Math.max(0, pts) % 100) + 100) % 100, k = seen.get(i) ?? 0;
+    seen.set(i, k + 1);
+    const c = trackCell(W, H, P, i);
+    out += `<g class="smk"><circle cx="${c.cx.toFixed(1)}" cy="${(c.cy - k * 3.2).toFixed(1)}" r="7" fill="${colors[seat]}" stroke="#14161b" stroke-width="1.4"/>`
+      + `<circle cx="${(c.cx - 2).toFixed(1)}" cy="${(c.cy - k * 3.2 - 2.2).toFixed(1)}" r="1.8" fill="#fff" opacity=".55"/></g>`;
+  });
+  return out;
 }

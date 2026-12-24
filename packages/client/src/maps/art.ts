@@ -13,6 +13,8 @@ export interface MapArt {
   theme: 'light' | 'dark';
   land: [string, number][];
   decor?: string;
+  /** 'vintage': old survey-map look with a score track frame around the board. */
+  style?: 'vintage';
 }
 
-export const ART: Record<MapId, MapArt> = { usa, europe, world, little, haunted };
+export const ART: Record<MapId, MapArt> = { usa: { ...usa, style: 'vintage', sea: '#b9cdd6' }, europe, world, little, haunted };
