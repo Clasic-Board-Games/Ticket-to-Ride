@@ -416,8 +416,8 @@ svg.board .hlr { fill: none; stroke: #fff; stroke-width: 3.5; transform-box: fil
 .cardf.s .wave { left: 1px; right: 1px; bottom: 1px; background-size: 5px 100%; }
 .cardf.light .wave { background-image: radial-gradient(circle at 50% 0, transparent 38%, rgba(46, 111, 224, .85) 40%); }
 /* Vintage map (Coast to Coast): serif small-caps labels, score track frame */
-svg.board .lab.vlab { font: 700 7.2px Georgia, 'Times New Roman', serif; letter-spacing: .4px; fill: #3b2a1c; stroke: #f1ede2; stroke-width: 2.2px; }
-svg.board.zoomed .lab.vlab { font-size: 6px; }
+svg.board .lab.vlab { font: 700 9.5px Georgia, 'Times New Roman', serif; letter-spacing: .4px; fill: #3b2a1c; stroke: #f1ede2; stroke-width: 2.2px; }
+svg.board.zoomed .lab.vlab { font-size: 8px; }
 svg.board .frame .sq { fill: #8a3a26; stroke: #3d150c; stroke-width: .6; }
 svg.board .frame .sq.five { fill: #a24a2c; }
 svg.board .frame .sqn { font: 700 9px Georgia, serif; fill: #f4e6c4; text-anchor: middle; }

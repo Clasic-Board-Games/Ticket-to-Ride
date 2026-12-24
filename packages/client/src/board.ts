@@ -235,8 +235,8 @@ export class Board {
     this.last = st;
     const art = ART[m.id], dark = art.theme === 'dark';
     const edge = dark ? '#efe9ff' : '#14161b';
-    const R = m.cities.length > 60 ? 4.5 : m.cities.length > 30 ? 5.5 : 7;
-    const carH = this.vintage ? 7 : m.cities.length > 60 ? 6 : 8;
+    const R = this.vintage ? 6.5 : m.cities.length > 60 ? 4.5 : m.cities.length > 30 ? 5.5 : 7;
+    const carH = this.vintage ? 11 : m.cities.length > 60 ? 6 : 8;
     let rs = '';
     m.routes.forEach((e, i) => {
       const A = m.cities[e.a], B = m.cities[e.b];
@@ -296,7 +296,7 @@ export class Board {
     const off = e.twin >= 0 ? (i < e.twin ? -1 : 1) * (carH * (this.vintage ? 0.62 : 0.55)) : 0, inset = R + 1.5;
     const gap = this.vintage ? 2.2 : 1.6;
     let bow = 0;
-    if (this.vintage && e.len >= 2) {
+    if (this.vintage && e.len >= 3 && e.twin < 0) {
       // Bow to the side with fewer cities close to the middle of the route.
       const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
       let side = 0;
@@ -306,7 +306,7 @@ export class Board {
         if (d < L * 0.7) side += Math.sign((c.x - mx) * nx + (c.y - my) * ny) / Math.max(10, d);
       });
       const lo = e.twin >= 0 ? Math.min(i, e.twin) : i;
-      bow = (side > 0 ? -1 : side < 0 ? 1 : lo % 2 ? 1 : -1) * Math.min(L * 0.07, 14);
+      bow = (side > 0 ? -1 : side < 0 ? 1 : lo % 2 ? 1 : -1) * Math.min(L * 0.055, 11);
     }
     // Sample the centre curve (quadratic Bezier), offset for doubles, then place spaces by arc length.
     const cx = (A.x + B.x) / 2 + nx * bow * 2, cy = (A.y + B.y) / 2 + ny * bow * 2, N = 48;
@@ -407,7 +407,7 @@ export class Board {
     clearTimeout(this.hlT);
     const pts = ids.map(i => m.cities[i]).filter(Boolean);
     if (!pts.length) { this.hlG.innerHTML = ''; return; }
-    const R = m.cities.length > 60 ? 4.5 : m.cities.length > 30 ? 5.5 : 7;
+    const R = this.vintage ? 6.5 : m.cities.length > 60 ? 4.5 : m.cities.length > 30 ? 5.5 : 7;
     const line = pts.map(c => `${c.x},${c.y}`).join(' ');
     let h = pts.length > 1 ? `<polyline class="hlu" points="${line}"/><polyline class="hll" points="${line}"/>` : '';
     for (const c of pts) h += `<circle class="hlu" cx="${c.x}" cy="${c.y}" r="${R + 7}"/><circle class="hlp" cx="${c.x}" cy="${c.y}" r="${R + 7}"/><circle class="hlr" cx="${c.x}" cy="${c.y}" r="${R + 7}"/><circle class="hlr two" cx="${c.x}" cy="${c.y}" r="${R + 7}"/>`;
