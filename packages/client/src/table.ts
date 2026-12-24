@@ -4,12 +4,15 @@ import {
   type Card, type Color, type GameView, type Route, type ShipKey,
 } from '@iron/rules';
 import { Board } from './board.js';
+import { gameLook, onLooksChange, shade, tableTheme, wantLooks } from './cosmetics.js';
 import { ticketCard } from './tickets.js';
 import { CARD, cardHtml } from './cards.js';
 import { forget, net, remember, type ChatLine, type TableInfo } from './net.js';
 import { app, seatColors } from './state.js';
 import { $, $$, ask, closeModal, esc, toast } from './ui.js';
 import { voice } from './voice.js';
+import { AvDock } from './av-dock.js';
+import { bridge } from './launcher-bridge.js';
 
 let room: Room | null = null;
 let T: TableInfo | null = null;
@@ -61,6 +64,14 @@ const canAct = () => !!V()?.you?.canAct && T?.status === 'playing';
 const myTurn = () => { const v = V(); return !!v && canAct() && v.cur === you() && v.phase.k === 'turn'; };
 const fresh = () => { const v = V(); return myTurn() && v!.phase.k === 'turn' && v!.phase.drawn === 0; };
 const colors = () => (V() ? seatColors(V()!.players.length, you()) : []);
+/** Each seat's Iron Horizon train set from the launcher Locker (null = the normal cars), and the host's table theme. */
+function trains(): (string[] | null)[] {
+  if (!T) return [];
+  wantLooks(T.seats.filter(s => s && !s.bot).map(s => s.id));
+  tableTheme(T.seats.find(s => s && s.host && !s.bot)?.id, (t, felt) => `#mapHost.b3d { background: radial-gradient(ellipse at 50% 25%, ${shade(felt, 0.15)} 0%, ${felt} 55%, ${shade(t.room, -0.45)} 100%) !important; }`);
+  return T.seats.map(s => { const g = s && !s.bot ? gameLook(s.id) : null; return g && g.a.length >= 2 ? g.a.map(String) : null; });
+}
+onLooksChange(() => { if (T?.view) renderBoard(T.view); });
 const help = () => !!app.settings.game.colorHelp;
 /** Replace an element's HTML only when it changed, so a tap in progress isn't lost to a re-render. */
 function put(sel: string, html: string) { const el = $(sel); if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } }
@@ -86,7 +97,7 @@ export async function enter(r: Room) {
   r.onMessage('pong', () => {});
   r.onLeave(code => {
     if (room !== r) return;
-    room = null; T = null; forget(); void voice.leave();
+    room = null; T = null; forget(); bridge.setTable(null); void voice.leave();
     if (code === 4001) toast('The host removed you from the table.');
     else if (code > 1000) toast('Disconnected from the table.');
     renderEmpty();
@@ -96,7 +107,7 @@ export async function enter(r: Room) {
 
 export async function leave(goLobby = true) {
   const r = room;
-  room = null; T = null; forget();
+  room = null; T = null; forget(); bridge.setTable(null);
   await voice.leave();
   closeModal();
   if (r) await r.leave(true).catch(() => {});
@@ -122,23 +133,21 @@ function renderEmpty() {
 
 /* ------------------------------------------------------------------ voice */
 
+/** The table's voice key while this player is seated at a game in progress. */
+const voiceSeat = () => (T && !T.spectator && T.you !== null && T.status === 'playing' ? `table:${T.roomId}` : null);
+let dock: AvDock | null = null;
+
 async function syncVoice() {
   if (!T || T.spectator || T.you === null) { if (voice.key.startsWith('table:')) await voice.leave(); renderMic(); return; }
   const key = `table:${T.roomId}`;
   if (T.status === 'playing' && voice.key !== key && voiceTried !== key) {
     voiceTried = key; // one attempt per table, so a server without voice isn't asked on every move
-    try { await voice.join(key, { mic: false }); } catch { /* voice is optional */ }
+    await dock?.connect(false); // the MIC and CAM buttons try again
   }
   renderMic();
 }
 
-function renderMic() {
-  const b = $<HTMLButtonElement>('#micBtn');
-  b.hidden = !T || !!T.spectator || !voice.room;
-  b.disabled = !voice.room;
-  b.textContent = !voice.room ? 'No voice' : voice.micOn ? 'Mic on' : 'Mic off';
-  b.classList.toggle('on', voice.micOn);
-}
+function renderMic() { dock?.render(); }
 
 /* ------------------------------------------------------------------ render */
 
@@ -193,7 +202,7 @@ function renderBoard(v: GameView) {
   }
   board!.padBottom = T!.spectator ? 0 : 62;
   board!.update({
-    rules: v.rules, claimed: v.claimed, colors: colors(), stationAt: v.stationAt, harborAt: v.harborAt,
+    rules: v.rules, claimed: v.claimed, colors: colors(), trains: trains(), stationAt: v.stationAt, harborAt: v.harborAt,
     selected: ui.sel, lastRoute: v.lastRoute, ticketCities, pickCities, help: help(), scores: v.players.map(p => p.points),
   });
   $('#hint').textContent = hintText(v);
@@ -471,17 +480,29 @@ function renderChat() {
   f.scrollTop = f.scrollHeight;
 }
 
+/** Tell the launcher which table you sit at, so friends you invite land here and show up in the waiting room. */
+function reportTable() {
+  const t = T;
+  if (!t || t.spectator || t.you === null) { bridge.setTable(null); return; }
+  const people = t.seats.filter(s => !s.bot).length;
+  bridge.setTable({ id: t.roomId, name: t.settings.name, status: t.status === 'waiting' ? 'waiting' : 'playing', openSeats: Math.max(0, t.settings.players - people) });
+}
+
 function renderWaiting() {
   const t = T!;
+  reportTable();
   const w = $('#waiting');
   w.hidden = t.status !== 'waiting';
   if (w.hidden) return;
+  const invited = bridge.invited(t.roomId, t.seats.map(s => s.id)).filter(i => i.status !== 'declined').length;
   const host = t.seats[t.you ?? -1]?.host;
   $('#wTitle').textContent = `${t.settings.name}: waiting for players`;
-  put('#wSeats', t.seats.map((s, i) => `<div class="seatrow"><span><span class="dot ${s.connected ? '' : 'off'}"></span>${esc(s.name)}${s.bot ? ` <span class="note">${s.level} bot</span>` : ''}${s.host ? ' <span class="tag">host</span>' : ''}</span>${host && s.bot ? `<button class="pm" data-rm="${i}">Remove</button>` : ''}</div>`).join('') +
-    Array.from({ length: t.settings.players - t.seats.length }, () => '<div class="seatrow note">Empty seat: a bot fills it at the start</div>').join(''));
+  put('#wSeats', t.seats.map((s, i) => `<div class="seatrow"><span class="lb-who"><span class="dot ${s.connected ? '' : 'off'}"></span>${s.bot ? '' : bridge.avatarImg(s.id, s.name)}${esc(s.name)}${s.bot ? ` <span class="note">${s.level} bot</span>` : ''}${s.host ? ' <span class="tag">host</span>' : ''}</span>${host && s.bot ? `<button class="pm" data-rm="${i}">Remove</button>` : ''}</div>`).join('') +
+    bridge.invitedHtml(t.roomId, t.seats.map(s => s.id)) +
+    Array.from({ length: Math.max(0, t.settings.players - t.seats.length - invited) }, () => '<div class="seatrow note">Empty seat: a bot fills it at the start</div>').join(''));
   $('#wRules').innerHTML = t.summary.slice(0, 5).map(x => `<li>${esc(x)}</li>`).join('');
   $('#wHost').hidden = !host;
+  put('#wInvite', t.spectator ? '' : bridge.inviteButtonHtml('Invite friends'));
   $('#wNote').textContent = host ? 'Family members can join from the lobby. Start now and bots fill the empty seats.' : t.spectator ? 'You will watch once the host starts.' : 'Waiting for the host to start the game.';
   const lad = t.ladder ? MODES[t.ladder as keyof typeof MODES]?.label : null;
   $('#wRank').textContent = lad ? `Ranked on the ${lad} ladder. Ratings move when two or more people play.` : 'Casual game: ratings do not change.';
@@ -584,6 +605,13 @@ async function exchange() {
 }
 
 export function initTable() {
+  dock = new AvDock({
+    game: 'ticket-to-ride', strip: true, toast,
+    seat: voiceSeat,
+    join: async () => { const k = voiceSeat(); if (k) await voice.join(k, { mic: false, cam: true }); },
+    corner: 'tl', offset: { x: 226, y: 40, px: 0, py: 214, lx: 150, ly: 46 },
+  });
+  bridge.onChange(() => { if (T && T.status === 'waiting') renderWaiting(); });
   $('#mapWrap').addEventListener('click', e => {
     const z = (e.target as HTMLElement).closest<HTMLElement>('[data-z]');
     if (!z || !board) return;
@@ -647,7 +675,6 @@ export function initTable() {
   $('#ticketsBtn').addEventListener('click', () => { ui.tickets = !ui.tickets; ui.sel = null; ui.city = null; render(); });
   $('#chatBtn').addEventListener('click', () => document.body.classList.toggle('talk'));
   $('#talkClose').addEventListener('click', () => document.body.classList.remove('talk'));
-  $('#micBtn').addEventListener('click', () => void voice.setMic(!voice.micOn).then(renderMic));
   $('#gsay').addEventListener('submit', e => { e.preventDefault(); const i = $<HTMLInputElement>('#gmsg'); if (i.value.trim()) room?.send('chat', { text: i.value }); i.value = ''; });
   $('#gemo').addEventListener('click', e => { const b = e.target as HTMLElement; if (b.tagName === 'BUTTON') room?.send('chat', { text: b.textContent }); });
   $('#talkTabs').addEventListener('click', e => {
