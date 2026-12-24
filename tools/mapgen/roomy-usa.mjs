@@ -1,5 +1,5 @@
 // Builds the roomy Coast to Coast map (tools/maps/usa.json) from the full 78-city file (tools/maps/usa-78.json):
-// a hand-picked spread of 48 cities, non-crossing routes between neighbours, long chunky routes (1–6 spaces).
+// a hand-picked spread of 47 cities, non-crossing routes between neighbours, long chunky routes (1–6 spaces).
 // Usage: node tools/mapgen/roomy-usa.mjs && node tools/export-maps.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,7 +10,7 @@ const KEEP = ['Seattle', 'Portland', 'Boise', 'San Francisco', 'Los Angeles', 'L
   'Albuquerque', 'El Paso', 'Bismarck', 'Rapid City', 'Minneapolis', 'Omaha', 'Kansas City', 'Oklahoma City', 'Dallas', 'San Antonio', 'Houston',
   'New Orleans', 'Memphis', 'St. Louis', 'Chicago', 'Detroit', 'Cincinnati', 'Nashville', 'Atlanta', 'Jacksonville', 'Miami', 'Charlotte',
   'Richmond', 'Pittsburgh', 'New York', 'Boston', 'Buffalo',
-  'Spokane', 'Reno', 'Duluth', 'Amarillo', 'Wichita', 'Little Rock', 'Tampa', 'Savannah', 'Casper', 'Des Moines', 'Tucson'];
+  'Spokane', 'Reno', 'Duluth', 'Amarillo', 'Wichita', 'Little Rock', 'Tampa', 'Savannah', 'Casper', 'Tucson'];
 const S = KEEP.map(n => { const s = src.S.find(x => x[1] === n); if (!s) throw new Error('no city ' + n); return s; });
 const n = S.length, X = i => S[i][2], Y = i => S[i][3];
 const d = (a, b) => Math.hypot(X(a) - X(b), Y(a) - Y(b));
@@ -47,6 +47,18 @@ let E = [...cand.values()].filter(e => {
 const deg = () => { const g = Array(n).fill(0); E.forEach(e => { g[e.a]++; g[e.b]++; }); return g; };
 for (;;) { const g = deg(); const worst = E.filter(e => g[e.a] > 6 || g[e.b] > 6).filter(e => g[e.a] > 2 && g[e.b] > 2).sort((p, q) => d(q.a, q.b) - d(p.a, p.b))[0]; if (!worst) break; E = E.filter(e => e !== worst); }
 
+// keep routes apart where they leave a city: when two routes fan out at a narrow angle, the longer one goes
+const dirAt = (e, c) => { const o = e.a === c ? e.b : e.a; return Math.atan2(Y(o) - Y(c), X(o) - X(c)); };
+const gapAt = (e, f, c) => { let t = Math.abs(dirAt(e, c) - dirAt(f, c)); return t > Math.PI ? 2 * Math.PI - t : t; };
+const narrowest = (e, list = E) => { let m = Math.PI; for (const c of [e.a, e.b]) for (const f of list) if (f !== e && (f.a === c || f.b === c)) m = Math.min(m, gapAt(e, f, c)); return m; };
+const MIN_GAP = 27 * Math.PI / 180;
+for (;;) {
+  const gd = deg(); let worst = null, wa = MIN_GAP;
+  for (const e of E) for (const c of [e.a, e.b]) for (const f of E) if (f !== e && (f.a === c || f.b === c)) { const t = gapAt(e, f, c); if (t < wa) {
+    const pick = [e, f].filter(x => gd[x.a] > 2 && gd[x.b] > 2).sort((p, q) => d(q.a, q.b) - d(p.a, p.b))[0]; if (pick) { wa = t; worst = pick; } } }
+  if (!worst) break; E = E.filter(e => e !== worst);
+}
+
 // colours: about a third grey, the rest spread evenly over the 8 colours, no two same-coloured routes at one city
 const COLORS = ['coal', 'timber', 'grain', 'steel', 'citrus', 'cattle', 'mail', 'produce'];
 const total = Object.fromEntries(COLORS.map(c => [c, 0]));
@@ -62,8 +74,10 @@ for (const i of order) {
 // doubles: the busiest short and middle routes get a second track in another colour (or grey + grey)
 const g = deg();
 const dbl = [], taken = Array(n).fill(0);
+// a double is twice as wide, so it needs more elbow room: 40 degrees from any single route, 52 from another double
 for (const e of E.filter(e => e.len >= 2 && e.len <= 5).sort((p, q) => (g[q.a] + g[q.b]) - (g[p.a] + g[p.b]) || rnd() - 0.5)) {
-  if (dbl.length >= 34 || taken[e.a] >= 3 || taken[e.b] >= 3) continue; // at most three doubles per city, so they spread over the map
+  if (dbl.length >= 34 || taken[e.a] >= 3 || taken[e.b] >= 3) continue;
+  if (narrowest(e) < 40 * Math.PI / 180 || narrowest(e, dbl) < 52 * Math.PI / 180) continue;
   dbl.push(e); taken[e.a]++; taken[e.b]++;
 }
 const out = [];
