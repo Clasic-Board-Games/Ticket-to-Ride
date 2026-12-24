@@ -91,6 +91,7 @@ export class Board {
   setMap(id: MapId) {
     if (this.mapId === id) return;
     this.mapId = id;
+    this.bowCache = null;
     const m = (this.map = MAPS[id]), art = ART[id];
     this.svg.setAttribute('aria-label', `${m.name} map`);
     this.host.classList.toggle('dark', art.theme === 'dark');
@@ -290,13 +291,15 @@ export class Board {
    * Where each space of a route sits: centre, angle (degrees) and length along the track. Straight between the two
    * cities, or on a vintage map a gentle curve that bows away from nearby cities (both tracks of a double bow together).
    */
-  private slots(i: number, R: number, carH: number): { x: number; y: number; ang: number; w: number }[] {
-    const m = this.map!, e = m.routes[i], A = m.cities[e.a], B = m.cities[e.b];
-    const dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L;
-    const off = e.twin >= 0 ? (i < e.twin ? -1 : 1) * (carH * (this.vintage ? 0.62 : 0.55)) : 0, inset = R + 1.5;
-    const gap = this.vintage ? 2.2 : 1.6;
-    let bow = 0;
-    if (this.vintage && e.len >= 3 && e.twin < 0) {
+  /** Vintage maps: how far each route bows sideways. A bow that would run into another route is dropped, so routes never cross. */
+  private bowCache: number[] | null = null;
+  private bows(): number[] {
+    if (this.bowCache) return this.bowCache;
+    const m = this.map!, n = m.routes.length, bow: number[] = Array(n).fill(0);
+    if (!this.vintage) return (this.bowCache = bow);
+    m.routes.forEach((e, i) => {
+      if (e.len < 3 || e.twin >= 0) return;
+      const A = m.cities[e.a], B = m.cities[e.b], dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L;
       // Bow to the side with fewer cities close to the middle of the route.
       const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
       let side = 0;
@@ -305,9 +308,33 @@ export class Board {
         const d = Math.hypot(c.x - mx, c.y - my);
         if (d < L * 0.7) side += Math.sign((c.x - mx) * nx + (c.y - my) * ny) / Math.max(10, d);
       });
-      const lo = e.twin >= 0 ? Math.min(i, e.twin) : i;
-      bow = (side > 0 ? -1 : side < 0 ? 1 : lo % 2 ? 1 : -1) * Math.min(L * 0.055, 11);
+      bow[i] = (side > 0 ? -1 : side < 0 ? 1 : i % 2 ? 1 : -1) * Math.min(L * 0.055, 11);
+    });
+    const curve = (i: number) => {
+      const e = m.routes[i], A = m.cities[e.a], B = m.cities[e.b], dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy);
+      const cx = (A.x + B.x) / 2 + (-dy / L) * bow[i] * 2, cy = (A.y + B.y) / 2 + (dx / L) * bow[i] * 2, pts: [number, number][] = [];
+      // the ends are left out: routes that share a city always meet there
+      for (let k = 6; k <= 26; k++) { const t = k / 32, u = 1 - t; pts.push([u * u * A.x + 2 * u * t * cx + t * t * B.x, u * u * A.y + 2 * u * t * cy + t * t * B.y]); }
+      return pts;
+    };
+    for (let i = 0; i < n; i++) {
+      if (!bow[i]) continue;
+      const mine = curve(i);
+      for (let j = 0; j < n; j++) {
+        if (j === i) continue;
+        const need = m.routes[j].twin >= 0 ? 17 : 12, theirs = curve(j);
+        if (mine.some(p => theirs.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < need))) { bow[i] = 0; break; }
+      }
     }
+    return (this.bowCache = bow);
+  }
+
+  private slots(i: number, R: number, carH: number): { x: number; y: number; ang: number; w: number }[] {
+    const m = this.map!, e = m.routes[i], A = m.cities[e.a], B = m.cities[e.b];
+    const dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L;
+    const off = e.twin >= 0 ? (i < e.twin ? -1 : 1) * (carH * (this.vintage ? 0.62 : 0.55)) : 0, inset = R + 1.5;
+    const gap = this.vintage ? 2.2 : 1.6;
+    const bow = this.bows()[i];
     // Sample the centre curve (quadratic Bezier), offset for doubles, then place spaces by arc length.
     const cx = (A.x + B.x) / 2 + nx * bow * 2, cy = (A.y + B.y) / 2 + ny * bow * 2, N = 48;
     const pts: { x: number; y: number }[] = [];
